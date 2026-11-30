@@ -1,6 +1,6 @@
 {
   "name": "@justsilver/opencode-providers",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "type": "module",
   "description": "Register providers missing from the models.dev catalog in OpenCode V2 from a self-hosted registry — no opencode.json needed",
   "license": "MIT",
@@ -27,7 +27,6 @@
   "exports": {
     ".": "./plugin/opencode-providers/index.ts",
     "./server": "./plugin/opencode-providers/index.ts",
-    "./tui": "./plugin/opencode-providers/tui.ts",
     "./rpc": "./plugin/opencode-providers/rpc.ts"
   },
   "files": [
@@ -41,8 +40,5 @@
   },
   "scripts": {
     "test": "node --test"
-  },
-  "devDependencies": {
-    "@opencode/plugin": "^2.0.24"
   }
 }

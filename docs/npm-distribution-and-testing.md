@@ -21,7 +21,7 @@
 |---|---|---|
 | `type` | `module` | 宿主按 ESM 加载 |
 | `exports["./server"]` | `./plugin/opencode-providers/index.ts` | 包安装按 `exports` 解析 server 入口；缺它会**整包被 server 跳过**（无告警） |
-| `exports["./tui"]` | `./plugin/opencode-providers/tui.ts` | 同上；且 `features.tui === true` 时宿主会自动加载 TUI 入口，不需要额外配置 |
+| `exports["./rpc"]` | `./plugin/opencode-providers/rpc.ts` | 暴露注册表强制刷新的协议，不加载服务端实现 |
 | `files` | `plugin/**/*.ts`（排除测试）+ `CHANGELOG.md` | 白名单：`exports` 指向的文件必须在里面，否则打包后被剔掉 |
 | `publishConfig.tag` | `next` | 让「忘记加 `--tag` 的 `npm publish`」也不会落到 `latest` |
 | `main` | 同 server 入口 | 目录型/兜底解析用 |
@@ -33,7 +33,7 @@
 | 目录（发现式 / `plugins: [{package: "<dir>"}]`） | `Host.resolve({directory})` → `<dir>/server.ts`，兜底 `<dir>/index.ts`（`main`/`exports` **不参与**） |
 | 包（npm / git） | 包内 `exports["./server"]`（`main`/根 `server.ts` **不参与**） |
 
-## 2. TUI 入口不要用 JSX（否则 npm/配置安装会踩「双 Solid」）
+## 2. 历史：TUI 入口的双 Solid 问题
 
 **现象**（opencode-goal 实测）：配置安装的 TUI 插件能画首帧，之后**永不刷新**（切一次会话才显示）。
 
@@ -52,9 +52,7 @@
 **第二套响应式图**（宿主 signal 更新通知不到插件组件，首帧之后永不重算）。
 
 **推论（也是本仓的做法）**：只要 TUI 入口**不写 JSX**，就不注入 `jsx-runtime`，npm / 配置安装照常工作。
-本插件的 `/connect-providers` 只用 `ctx.ui.dialog.{select,prompt,alert}` 与 `ctx.ui.toast`（宿主渲染），
-所以入口叫 `tui.ts`（**不是** `.tsx`），也不 import `solid-js` / `@opentui/*`，更不需要把它们声明成 `peerDependencies`
-（声明了反而会被 npm 装一份副本进插件自己的 `node_modules`）。
+旧版的 `/connect-providers` 因此用无 JSX 的 `tui.ts`。现已统一复用内置 `/connect`，本包不再提供 TUI 入口。
 
 ## 3. 发布（预发布优先）
 
@@ -110,10 +108,10 @@
 
 | 层 | 手段 | 覆盖什么 |
 |---|---|---|
-| 单测 | `node --test`（本仓，零依赖） | 注册表 schema、模型映射、拉取缓存/陈旧回退、`/connect-providers` 交互（假 ctx）、版本一致性工具 |
+| 单测 | `node --test`（本仓，零依赖） | 注册表 schema、模型映射、拉取缓存/陈旧回退、强制刷新 RPC、版本一致性工具 |
 | CI | `.github/workflows/ci.yml` | 版本一致性 + 单测 |
 | 真机冒烟（HTTP） | `node scripts/smoke-api.mjs`（本仓） | 插件已加载（`/api/plugin`）、供应商已注册（`/api/integration`）、凭据→模型→清理（`/api/model`） |
-| 真机手测 | 在 TUI 里敲 `/connect-providers` | 命令面交互（选供应商 / 贴 key / 切账号 / 改名 `ctrl+r` / 删除 `ctrl+d` / 强制刷新 `ctrl+r`）——**脚本覆盖不到**，只能人看 |
+| 真机手测 | 在 TUI 或 Desktop 中打开内置 `/connect` | UI 能找到插件供应商；连接、切换、改名、删除账号 |
 
 `scripts/smoke-api.mjs` 的要点（照搬 opencode-goal 的姿势）：
 

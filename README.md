@@ -1,13 +1,13 @@
 # opencode-providers
 
 给 [OpenCode](https://opencode.ai) 补上**模型目录里没有的供应商**：一份自维护的注册表 + 一个插件。
-装完插件、在 `/connect-providers` 里贴一次 API Key 就能用 —— **不需要写 `opencode.json`**。
+装完插件，在 OpenCode 内置的 `/connect` 里贴一次 API Key 就能用，不需要手写供应商配置。
 
 <!-- 职责（使用者）：安装 / 使用 / 疑难解答。开发 / 架构 / 发版见 CONTRIBUTING.md。 -->
 
 ## 为什么需要它
 
-OpenCode 的供应商清单来自 models.dev 目录，**目录里没有的供应商不会出现在 `/connect`**。
+OpenCode 自带的供应商清单来自 models.dev；**没有额外注册时，目录里没有的供应商不会出现在 `/connect`**。
 想用自建/网关/小众供应商，原本只能在 `opencode.json` 里手写 `providers.<id>` 加一长串模型参数。
 本项目把这份数据搬到一份共享注册表里，由插件在运行期注册 —— 配置零增长，改注册表也不用改插件版本。
 
@@ -29,24 +29,21 @@ opencode plugin add @justsilver/opencode-providers
 
 ## 使用
 
+1. 在 **OpenCode V2** 的终端或 Desktop 输入框里敲 `/`，从菜单选 **`/connect`**。
+2. 搜索供应商名称并输入 API Key。连接后即可在模型选择器中使用该供应商的模型。
+3. 再选同一家供应商，可通过 OpenCode 的原生界面添加、激活、重命名和删除账号。
+
+两端都使用宿主的连接界面，不需要另装 Desktop 插件。原 `/connect-providers` 用户改用 `/connect` 即可，已有账号不需要重新连接。API Key 由 OpenCode 保存，本插件不接收或存储密钥。
+
+### 刷新注册表
+
+插件会在后台检查注册表更新，上游不可用时保留已有注册。需要立即刷新时，对**正在使用的 OpenCode 服务**调用刷新 RPC，例如：
+
+```bash
+opencode api post /api/rpc/opencode-providers/refresh -H "x-opencode-directory: /path/to/project" -d '{"input":{}}'
 ```
-/connect-providers        # 选供应商 → 贴 API Key
-/models                   # 该供应商的模型随即出现在列表里
-```
 
-- 触发方式与内置 `/connect` 相同：**在输入框敲 `/`，在补全菜单里选中它**（选中即执行）；
-  也可以在命令面板里搜 `Connect providers`（该命令注册了 `palette: true`）。
-  手打全名再回车**不会**触发（与 `/connect` 一致），因为无参数命令只走补全菜单。
-- 再运行一次可以添加第二个账号，或在已有账号之间切换。
-- 在 `/connect-providers` 弹窗里按 `Ctrl+R`，或点弹窗底部那行 **Force refresh**，
-  即可绕过 6h TTL 立刻重拉注册表并重注册（上游拉不到时保留原有列表并报错，不会清空）。
-
-**为什么 `/models` 里一开始看不到新供应商**：provider 声明为 `activation: "auto"`，
-只有拿到凭据（你在 `/connect-providers` 里存过 key）后才会出现在 `/models`。
-这样就算注册表里有几十家供应商，也只会显示你真正配了 key 的那些。
-
-凭据存在 opencode 自己的 SQLite 里（`opencode debug paths db`），和内置 `/connect` 完全一致。
-API Key 只在你贴入时经过本插件的内存，不落任何本项目自己的文件。
+把目录替换成当前会话所在目录。终端和 Desktop 如果连接的是不同服务，需要刷新对应的服务。响应中 `output.ok: false` 表示刷新失败，旧注册仍保留。
 
 ### 子代理功能已独立
 
@@ -64,9 +61,8 @@ API Key 只在你贴入时经过本插件的内存，不落任何本项目自己
 | 现象 | 原因 / 处理 |
 |---|---|
 | `/plugins` 面板里本插件有**一条 `failed`** | 同一插件 id 被发现两次（例：`opencode.json` 里配了 npm 包，某个项目的 `.opencode/plugins/` 里又放了一份；或本地绝对路径与 npm 包同时留着）。supervisor 保留首个、把后来者标成 `failed`，错误信息是 `Duplicate plugin ID: opencode-providers`。删掉多余的那份即可 |
-| `/connect-providers` 说没有可用供应商 | 注册表没加载成功。看 server 日志里的 `[opencode-providers]`，并确认 `/api/plugin` 里自己那条 `state.status` 是 `active` |
-| `/models` 里看不到新供应商 | 正常：`activation: "auto"`，在 `/connect-providers` 里存过 key 之后才会出现 |
-| 注册表改了，`/models` 没跟上 | 插件**没有后台定时器**，只在加载时判一次 6h TTL。想立刻生效就在 `/connect-providers` 弹窗里按 `Ctrl+R`（Force refresh），或 `opencode service restart` |
+| `/connect` 找不到注册表中的供应商 | 确认当前 OpenCode 服务加载了插件，并在相同目录下查看 `/api/plugin` 的 `state.status` 是否为 `active` |
+| 模型选择器里看不到新供应商 | 先通过 `/connect` 保存 API Key；未连接的供应商不会出现在模型选择器里 |
 
 ## 开发与贡献
 

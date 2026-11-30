@@ -121,7 +121,7 @@ ctx.keymap.layer(() => ({
 
 **症状**：服务端 RPC 强制刷新返回 `providers: 3`、toast 也显示 3 家，但 TUI 弹窗列表仍是 2 家。
 
-**正确写法**（与删除/改名后刷新列表同一套，`view/connect.ts` 的 `reloadIntegrations`）：
+**自定义 TUI 中的正确写法**：
 
 ```ts
 ctx.data.location.integration.invalidate(ctx.location)

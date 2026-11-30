@@ -7,8 +7,11 @@
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-01
+
 ### Changed
 
+- 供应商连接统一使用 OpenCode 内置 `/connect`，终端和 Desktop 共用宿主账号管理。移除重复的 `/connect-providers`；已保存的 API Key 不受影响，注册表强制刷新仍可通过现有 RPC 调用。
 - 子代理统一模型迁为独立插件，providers 不再注册 `/subagent-model`、策略 RPC 或执行钩子；见[迁移入口](docs/subagent-model-policy.md)。
 - **技能/技能 CLI：`--base` 现在只允许覆盖 `modelID`（入口硬拦）**——`add-provider` / `add-model` / `set-model` 给 `--base` 的模型再传 `--model-name` / `--context` / `--output` / `--variant` / `--input` 一律报错并指路（要独立的显示名/额度就 `--lab <lab>` 另建 canon，或 `set-shared-model` 改 canon）；`set-model` 的 `--unset` 清空仍放行（解除复用走 `--unset base` + 补齐 `--model-name`/`--context`/`--output`）。原因：`resolveModelSpec` 是整字段替换，provider 层覆盖 `name`/`limit` 后装配值就与 canon 不一致，随仓数据的继承不变式（`tests/registry.test.ts`「引用了 base 的模型继承 canon 的 name/limit」）必然变红。`check` 新增一条提醒兜住**手改**出来的同类坏数据（CI 跑 `check --strict`，故也会被拦）。
 
@@ -234,7 +237,9 @@
 - 插件源码从 `.opencode/plugins/opencode-providers/` 移到 `plugin/opencode-providers/`：仓库自身不再是插件发现根，避免在仓库里跑 opencode 时与全局安装的同 id 副本相撞（`Duplicate plugin ID` → 面板里一条 `failed`）
 - 安装后**通常无需重启**（插件目录被文件监视热重载），不再要求 `opencode service restart`
 
-[Unreleased]: https://github.com/Just-Silver/opencode-providers/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/Just-Silver/opencode-providers/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/Just-Silver/opencode-providers/releases/tag/v0.3.5
+[0.3.4]: https://github.com/Just-Silver/opencode-providers/releases/tag/v0.3.4
 [0.3.3]: https://github.com/Just-Silver/opencode-providers/releases/tag/v0.3.3
 [0.3.2]: https://github.com/Just-Silver/opencode-providers/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Just-Silver/opencode-providers/releases/tag/v0.3.1

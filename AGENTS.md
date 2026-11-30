@@ -14,34 +14,25 @@
 # 结构硬约束
 
 - **只通过 npm 包分发**（`opencode.json` 的 `plugins` / `opencode plugin add`），**没有安装脚本**。
-  本地开发：`plugins` 里给一个**绝对路径目录**（须含 `index.ts`+`tui.ts`）→ opencode 按「本地目录插件」处理，
+  本地开发：`plugins` 里给一个**绝对路径目录**（含 `index.ts`）→ opencode 按「本地目录插件」处理，
   改源码被文件监视热重载（`packages/core/src/plugin/supervisor.ts:254` `path.isAbsolute` → `{type:"local"}`；
-  `module.ts:94-97` 目录走 `Host.resolve({directory})`，`host.ts:17-43` 解析 `server`/`tui`）。
+  `Host.resolve({directory})` 解析 server 入口）。
 - **仓库内的源码故意放在 `plugin/opencode-providers/`（不在 `.opencode/plugins/` 下）**：
   `.opencode/plugins/` 是自动发现根，放在那里会让「在仓库里跑 opencode」与 npm 那份**同 id 相撞**，
   supervisor 保留首个、把后来者标成 `failed`（`Duplicate plugin ID: opencode-providers`），
   在 `/plugins` 面板显示一条失败的 red row（功能其实正常，但很误导）。
   证据：`packages/core/src/plugin/supervisor.ts:96-111`（`failures` 里塞入重复项，`state.status="failed"`）。
-- 同目录**双入口**（`packages/plugin/src/host.ts:43` 的 `server: entry(["server",""])` / `tui: entry(["tui"])`）：
-  - `index.ts` = **server 入口**：拉注册表 → 注册 integration / provider / models。**不得触碰 `context.ui`**
-  - `tui.ts` = **TUI 入口**：注册 `/connect-providers` 命令与交互（**不读注册表**，只读服务端已注册的 integration）；
-    图层必须写 **`mode: "global"`**（图层 mode 默认 `"base"`，而提示框 push 的是 `"composer"`／补全时 `"autocomplete"`
-    → 漏了就会"插件 active 但看不到命令"；证据：`packages/tui/src/context/keymap.tsx:209-214` + `component/prompt/autocomplete.tsx:474-483`）
-- **server 入口不得 import 任何 `@opencode/*`（实测踩坑，opencode 2.0.24）**：`@opencode/plugin` 只注入给 TUI 入口，
-  server 入口（本地目录或 npm 包都一样）拿不到它——包内也没声明该依赖，消费方装不到——
+- **只注册服务端入口 `index.ts`**：拉注册表 → 注册 integration / provider / models。不得触碰 `context.ui`。
+  TUI 和 Desktop 都使用宿主内置 `/connect`，不再维护插件独立连接命令。
+- **server 入口不得 import 任何 `@opencode/*`（实测踩坑，opencode 2.0.24）**：server 入口拿不到 `@opencode/plugin`，
   会以 `ResolveMessage: Cannot find package '@opencode/plugin'` 加载失败（`/api/plugin` 里 `status: failed`）。
-  `@opencode/plugin/tui` **是**注入的，TUI 入口照常 import。运行时需要的都是普通值：
+  运行时需要的都是普通值：
   `Plugin.define` 是恒等函数（`export default { id, setup }`）、`Provider.ID.make`/`Integration.ID.make` 就是字符串、
   `Provider.Info.empty(id)` = `{ id, name: id, activation: "auto", package: "" }`。类型可用 `import type` 或本地结构化接口。
-- 相对导入必须带显式扩展名（`./registry/schema.ts`）：server 插件由 bun 逐文件加载，TUI 侧同样；
+- 相对导入必须带显式扩展名（`./registry/schema.ts`）：server 插件由 bun 逐文件加载；
   纯逻辑模块也要能被 `node --test` 原生 TS 解析
-- `registry/` 与 `view/` 视为插件子模块，只被两个入口 import
-- **有根 `package.json`（npm 包形态）**：`type: module`；`exports["./server"]` / `["./tui"]` / `["./rpc"]`；`files` 白名单；
+- **有根 `package.json`（npm 包形态）**：`type: module`；`exports["./server"]` / `["./rpc"]`；`files` 白名单；
   `publishConfig.tag = next`。使用方在 `plugins` 里写 `"@justsilver/opencode-providers"`（或 `opencode plugin add …`）
-- **TUI 入口不写 JSX（故文件名是 `tui.ts` 而非 `.tsx`）**：JSX 会让 Bun 注入 `@opentui/solid/jsx-runtime`，
-  而运行时重写器只重写「源码文本里可见」的 import → 配置安装（`node_modules`）下会命中插件自带的 Solid 副本，
-  变成**第二套响应式图**（现象：只渲染首帧、之后永不刷新）。不写 JSX 就完全绕开；也**不要**声明
-  `solid-js` / `@opentui/*` 的 `peerDependencies`（npm 会自动装副本进插件的 `node_modules`）
 
 # 设计约束（已定）
 
@@ -49,7 +40,6 @@
 - **认证只声明 `key`**：不声明 `env` 方法（opencode 的 env 是静默旁路，且不在 `/connect` 里展示）
 - provider 用 **`activation: "auto"`**：拿到凭据才出现在 `/models`，因此注册表可以放心放多家供应商
 - **凭据不归本项目管**：key 存 opencode 自己的 SQLite；注入靠 `provider.integrationID === integration.id`
-- **命令名 `/connect-providers`**：独立命名，不与内置 `/connect` 冲突（同名会并列出现两行，属未定义行为）
 - 注册表用 `schemaVersion` 解耦：改注册表**不需要**发插件版本；不匹配的版本整份拒绝
 - 拉取：默认 6h TTL + `ETag` + 失败沿用旧缓存。缓存落在 `ctx.storage`（= 全局 `opencode.db` 的 `kv` 表，宿主给键加
   `plugin:<id 的 hex>:` 前缀，跨 location 共享）；**键含 URL**（`registry-cache:<url>`），换地址即刻重拉；
@@ -101,10 +91,9 @@
   `add-shared-model` 后的孤儿态是合法中间态，测试要先清孤儿再断言 `check` 全绿
 - 真机冒烟（HTTP，不需要 TUI）：`node scripts/smoke-api.mjs --list` / `node scripts/smoke-api.mjs`
   （鉴权自动读 `~/.local/state/opencode/service.json`；`models` 场景会写一条临时凭据再删，只碰「当前无凭据」的 supplier）
-- 入口打包/语法检查（esbuild，`Done in` 即通过；TUI 入口的注入包必须标 `--external`，否则解析失败 exit 1）：
+- 入口打包/语法检查（esbuild，`Done in` 即通过）：
   ```
   npx --yes esbuild plugin/opencode-providers/index.ts --bundle --platform=node --format=esm --outfile=dist/providers-server.js
-  npx --yes esbuild plugin/opencode-providers/tui.ts --bundle --platform=node --format=esm --external:@opencode/plugin/tui --outfile=dist/providers-tui.js
   ```
 - npm 打包预检（不发布）：`npm pack --dry-run`（确认 `plugin/**/*.ts` + CHANGELOG 进了 tarball）
 - **本地目录插件**通常无需重启：改源码被文件监视热重载（实测 `/api/plugin` 立刻变为 `status=active`）；必要时再 `opencode service restart`
@@ -120,26 +109,18 @@
   但 provider 的 `activation` 与 `settings.apiKey` 仍是配置那份（`enabled` + 明文 env key）⇒ 模型无凭据也可见、`auto` 语义失效。
   要完全走注册表就删掉配置里那一块；只想用 `{env:…}` 就别写进注册表 —— 同 id 两边只留一边
 - 换注册表 URL / 删注册表条目后要**触发一次重载**才生效（改文件、重装、重启）；URL 404 时插件沿用旧缓存，但**新 key 无缓存时 setup 会直接 return**（插件 active 却注册 0 条）
-- **插件「代码」更新后：服务端入口会热重载，但 TUI 入口不会**——TUI 入口（`tui.ts` / `view/**`）是 **TUI 进程启动时**加载的，
-  npm 包换版本**不会**在运行中的 TUI 里把它换掉。所以改了 TUI 侧代码，**必须完全重启 opencode** 才生效
-  （`/api/plugin` 报的 `version` 是**服务端**那份，别拿它判断 TUI 侧跑的是哪个版本）。
-  2026-10-08 实测：`0.3.2` 的服务端入口已热重载（`/api/plugin` 报 0.3.2），但 TUI 仍跑 `0.3.1` 的 `doRefresh`（`refresh({})`，不带 location）
-  → Ctrl+R 一直刷到服务端默认目录、用户目录不更新；**完全重启 opencode 后** TUI 换到 0.3.2，Ctrl+R 立刻落到用户目录（探针出现/消失均可复现）
-- **强制刷新必须带当前 location**（`view/connect.ts` 的 `doRefresh` 传 `{ location: { directory } }`）：
+- **强制刷新必须带当前 location**（用法见 [README](./README.md#刷新注册表)）：
   **provider/model 注册是按 location 隔离的**，不带 location 的 RPC 只刷服务端的**默认目录**（`/api/location` 返回的那个），
   用户所在目录的注册一直停在旧状态。现象：`/api/model`（默认目录）里有新模型、选择器里没有。
   排查口径：**按自己所在目录的 location 调 `/api/model`**，与默认目录逐一对比 —— **两边模型数不同就是这个**。
-  HTTP 指定 location 只有**请求头** `x-opencode-directory: <目录>` 一条路（2026-10-14 实测：`?location=` → 400、
+  HTTP 指定 location 可用**请求头** `x-opencode-directory: <目录>`（2026-10-14 实测：`?location=` → 400、
   `?directory=`/`x-directory`/`x-opencode-location` **静默回落默认目录**——回落比报错更坑，别拿它们的输出去对比）；
   `curl -H "authorization: Basic …" -H "x-opencode-directory: E:/path" <url>/api/model` 的响应体会回显
   `location.directory`，先确认它确实是你那个目录再看模型数。
-  **删除方向同理**：注册表里移除的模型**不会自动消失**——拉取式、无推送，且 `setup()` 之外不主动重载，所以某 location 会一直
-  显示旧模型，直到它重载 / 强制刷新（Ctrl+R）或重启；重载时 `provider.reload()` 按干净注册表重建（内核 `editor.add` 是**整条替换**，
+  **删除方向同理**：注册表里移除的模型在该 location 重新加载注册表前仍会显示；重载时 `provider.reload()` 按干净注册表重建（内核 `editor.add` 是**整条替换**，
   `packages/core/src/provider.ts:323-329`），已删模型随之消失。**每个 location 独立**：默认目录干净 ≠ 你所在目录干净；
   2026-10-08 实测：探针模型只在「探针时期加载过」的那个 location 残留，对该 location 刷新即清。
-  客户端刷新后还要**主动失效并重取 `integration`/`model`/`provider` 三件套**（`reloadCatalog`），不能只刷 integration。
-  注：服务端事件链**是通的**（`provider.updated` / `model.updated` 都会发），但**事件带的是被调用的那个 location**，
-  所以关键是 location 对齐，而不是等事件（2026-10-08 实测纠正过一次错误结论：曾误判为「事件链不发」）
+  `provider.updated` / `model.updated` 事件带有被调用的 location，模型选择器更新依赖宿主处理这些事件。
 - 查注册表缓存（只读，最安全；`console.*` 不进 opencode 日志）：
   ```
   node -e "const{DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(process.env.USERPROFILE+'\\.local\\share\\opencode\\opencode.db',{readOnly:true});const ns='plugin:'+[...'opencode-providers'].map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('')+':';for(const r of db.prepare('SELECT key,value FROM kv WHERE key LIKE ?').all(ns+'%')){const v=JSON.parse(r.value);console.log(r.key.slice(ns.length),'|',new Date(v.fetchedAt).toISOString(),'|',v.etag)}"
@@ -163,8 +144,7 @@
 
 # 子代理功能已迁出
 
-- 本仓不再注册 `/subagent-model`、策略 RPC 或工具钩子，源码、模块和测试已移除；
-  `tui.ts` 只注册 `/connect-providers`，`rpc.ts` 只保留注册表刷新。
+- 本仓不再注册 `/subagent-model`、策略 RPC 或工具钩子，源码、模块和测试已移除；`rpc.ts` 只保留注册表刷新。
 - 独立项目为相邻的 `opencode-subagent-model/`（npm 名 `@justsilver/opencode-subagent-model`），
   现行契约与迁移步骤只在该项目维护，本仓 `docs/subagent-model-policy.md` 仅为迁移入口。
 - 版本线回到已发布稳定的 `0.3.4`；不为本功能另发 npm 版本。

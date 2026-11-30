@@ -10,7 +10,7 @@ description: Use when adding or changing providers or models in this repository'
 + 顶层共享模型 `registry/models/<lab>/<model>.json`。`index.json` 与 `revision` 由 CLI 自动维护，**人手不碰**。
 插件运行期从 GitHub raw 拉 manifest，按 `revision` 决定要不要重拉各分文件、聚合成一份（6h TTL + `ETag` + 失败沿用旧缓存）。
 **改数据不需要发插件版本**，但要让运行中的实例跟上：`node … commit --push` 推到 `origin main` → 触发一次插件重载
-（重启 / 或在 `/connect-providers` 弹窗里按 `Ctrl+R` 强制刷新），否则最多等 6h。
+（按 [README 的刷新步骤](../../../README.md#刷新注册表) 对对应服务和目录调用 RPC），否则等待后台检查。
 
 > 结构照 **models.dev 的源头那层**：`registry/models/<lab>/<model>.json` ≡ models.dev 的 `models/<lab>/<model>.toml`
 > （供应商无关的模型元数据，可被多家复用；models.dev 用 `base_model`，本仓用 `base`），`providers/<id>/…` ≡ 它的 per-provider 层。
@@ -507,12 +507,12 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs commit --
 2. **再写**：`add-provider` / `add-model`（**必带来源：`--lab` / `--base` / `--inline`**）/ `add-shared-model`；改/删用 `set-*` / `remove-*`（冲突/非法会报错、不会落盘；删除会自动清理无人引用的 canon）
 3. **自查**：`node … check`（悬空引用/孤儿/重复…）→ `node … validate`（组装 + schema + index/目录/revision 一致）→ `node --test`
 4. **提交/推送交给脚本**（别手打 git）：`node … commit --push` —— 只提交 `registry/**`、自动生成中文提交信息、提交前过校验；想先本地留一手（如提交后再复验）就拆成 `node … commit` → `node … push`
-5. 让运行中的实例生效：重启 opencode（或在 `/connect-providers` 里按 `Ctrl+R` 强制刷新）
+5. 让运行中的实例生效：按 [README 的刷新步骤](../../../README.md#刷新注册表) 立即刷新当前目录。
 6. 验证：
    ```bash
    curl -fsSL https://raw.githubusercontent.com/Just-Silver/opencode-providers/main/registry/index.json   # 200，且 providers 里含新 id（再按需 curl 子文件）
    opencode api get /api/integration   # 新供应商出现，且 metadata.source=opencode-providers
-   opencode api get /api/model         # 在 /connect-providers 粘 key 后，模型数与 limit/modelID 对得上
+   opencode api get /api/model         # 在内置 /connect 粘 key 后，模型数与 limit/modelID 对得上
    ```
 
 > **只是在副本上演练时**（所有命令都带 `--root <副本目录>`）：跳过上面的 `node --test`（它跑的是**仓库**注册表，对副本无意义）、`commit`/`push`（副本不在 git 仓库里，`commit` 会明确报错）、触发重载与 curl/opencode 验证——副本不参与运行期；演练完删掉副本，别留在机器上。
@@ -522,9 +522,9 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs commit --
 | 现象 | 原因 / 处理 |
 |---|---|
 | 插件 `active` 但注册 0 条 | 注册表不可用：先 `curl` raw `index.json` 是否 200，再 `node … validate` 看是否校验失败 |
-| 改完没生效 | 没 push，或没触发重载（TTL 6h 内沿用缓存；`/connect-providers` 弹窗里按 `Ctrl+R` 可强制刷新） |
+| 改完没生效 | 检查是否已 push、是否刷新了当前服务和目录 |
 | `validate` 报 `revision 不一致` | 子文件被手改过；跑一次 `node … sync` 重算 `revision` 再提交 |
-| `/api/model` 里没这家 | 正常：`activation: auto`，要在 `/connect-providers` 里存过 key 才出现 |
+| `/api/model` 里没这家 | 正常：`activation: auto`，要在内置 `/connect` 里存过 key 才出现 |
 | 和 `opencode.json` 的 `providers.<id>` 撞名 | 同 id **只留一边**；配置那份还会注入 `activation: enabled` 与明文 key |
 | 上游 400/404 | `modelID` 写错：要写**上游真实** id，不是 opencode 里的别名 |
 | 变体不生效 | `settings` 必须在 `variants[].settings`，不是模型级 `settings` |

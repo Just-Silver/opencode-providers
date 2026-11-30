@@ -25,7 +25,7 @@ const THROWAWAY_LABEL = "smoke-throwaway"
 
 const scenarios = {
   plugin: {
-    title: "插件已加载且双入口就绪（/api/plugin）",
+    title: "服务端插件已加载（/api/plugin）",
     run: async (ctx) => {
       const list = await ctx.api("/api/plugin")
       const ours = list.data.filter((item) => item.id === "opencode-providers")
@@ -34,7 +34,6 @@ const scenarios = {
       if (!entry) return
       ctx.check(entry.state?.status === "active", `state.status = ${entry.state?.status}（期望 active）`)
       ctx.check(entry.features?.server === true, `features.server = ${entry.features?.server}（期望 true）`)
-      ctx.check(entry.features?.tui === true, `features.tui = ${entry.features?.tui}（期望 true，需 index.ts + tui.ts 都在）`)
       ctx.info(`source = ${JSON.stringify(entry.source)}`)
     },
   },

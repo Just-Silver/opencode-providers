@@ -13,7 +13,7 @@
 ## 环境与依赖
 
 - **Node ≥ 24**（CI 用 24）。`node --test` 直接跑 `.ts`，依赖 Node ≥ 23.6 的默认类型擦除。
-- **零运行时依赖**；`devDependencies` 只有 `@opencode/plugin`（仅供类型）。
+- **零 npm 依赖**，开发和单测无需 `npm install`。
 - 本仓**没有 lint / typecheck / formatter**：改完自己跑单测（见「测试」）。
 
 ## 项目结构
@@ -24,12 +24,10 @@ registry/                              ← 自维护注册表（GitHub raw 直�
   providers/<id>/provider.json         ← 该家供应商参数
   providers/<id>/models.json           ← 该家模型（key = 模型 ID）
   models/<lab>/<model>.json            ← 顶层共享模型（多家用 base 引用）
-plugin/opencode-providers/             ← 插件源码（npm 包的 server / tui 入口所在）
+plugin/opencode-providers/             ← 服务端插件源码
   index.ts                             ← server 入口：拉注册表 → 注册 integration/provider/models
-  tui.ts                               ← TUI 入口：注册 /connect-providers 命令（不写 JSX）
   rpc.ts                               ← RPC 定义：注册表强制刷新（纯 JSON Schema）
   registry/                            ← 纯逻辑：schema 校验 / 分文件聚合 / 拉取缓存
-  view/                                ← TUI 交互：/connect-providers
 .opencode/skills/opencode-providers-registry/   ← 维护注册表的技能与 CLI
 scripts/                               ← changelog.mjs（版本/发布说明）、smoke-api.mjs（真机冒烟）
 tools/open-design/                     ← Open Design 供应商诊断：od_ttft.py、probe_upstream.py（Python，不入 npm 包）
@@ -39,12 +37,12 @@ docs/                                  ← 深度参考（见「文档地图」�
 
 > 源码**故意不放在 `.opencode/plugins/` 下**：那是 opencode 的自动发现根，放在那里会让「在本仓库里跑 opencode」
 > 与 npm 那份**同 id 相撞**，supervisor 保留首个、把后来者标成 `failed`（`Duplicate plugin ID: opencode-providers`），
-> `/plugins` 面板出现一条误导性的红行。同理，`registry/` 与 `view/` 视为插件子模块，只被两个入口 import。
+> `/plugins` 面板出现一条误导性的红行。
 
 ## 本地开发（直接跑工作树）
 
 不想先发版也能让 opencode 加载**当前工作树**：在 `opencode.json(c)` 的 `plugins` 里给一个**绝对路径目录**
-（opencode 按「本地目录插件」处理，该目录需含 `index.ts` 与 `tui.ts`）：
+（opencode 按「本地目录插件」处理，该目录含 `index.ts`）：
 
 ```jsonc
 {
@@ -61,14 +59,11 @@ docs/                                  ← 深度参考（见「文档地图」�
 
 完整约束清单见 [AGENTS.md](./AGENTS.md)；设计背景与证据链见 `docs/`。要点：
 
-- **同目录双入口**：`index.ts`（server，拉注册表并注册）与 `tui.ts`（只注册 TUI 命令，**不读注册表**）。
+- **只注册服务端入口**。TUI 与 Desktop 的内置 `/connect` 直接使用宿主的 integration 列表，无需插件客户端 UI。
 - **子代理统一模型已迁出**：本仓不再注册相关命令、策略 RPC 或工具钩子，见[迁移入口](./docs/subagent-model-policy.md)。
 - **server 入口不得 import 任何 `@opencode/*`**（实测会 `Cannot find package '@opencode/plugin'` 而加载失败）；
-  `@opencode/plugin/tui` **是**注入的，TUI 入口照常 import。运行时需要的都是普通值
-  （`Plugin.define` 是恒等函数、`Provider.ID.make` 就是字符串）。
+  运行时需要的都是普通值（`Plugin.define` 是恒等函数、`Provider.ID.make` 就是字符串）。
 - **相对导入必须带显式扩展名**（`./registry/schema.ts`）。
-- **TUI 入口不写 JSX**（文件名是 `tui.ts` 不是 `.tsx`）：否则配置安装会命中插件自带的 Solid 副本，
-  变成**第二套响应式图**（现象：只渲染首帧、之后永不刷新）。
 - 注册/激活：注册表每家都注册 + `activation: "auto"` + integration 只声明 `key`；
   凭据存在 opencode 自己的 SQLite，靠 `provider.integrationID === integration.id` 注入。
 - 改注册表**不需要**发插件版本（`schemaVersion` 解耦）。
@@ -86,15 +81,11 @@ node scripts/smoke-api.mjs                                                      
 - `smoke-api.mjs` 的鉴权自动读 `~/.local/state/opencode/service.json`；它的 `models` 场景会写入并删除一条
   临时凭据（label `smoke-throwaway`），且只对「当前没有任何凭据」的供应商生效。
 
-入口打包 / 语法检查（`Done in` 即通过）。server 入口无外部依赖；TUI 入口的 `@opencode/plugin/tui` 是运行时注入的，
-**必须**标 `--external`，否则 esbuild 解析失败（实测 exit 1）：
+入口打包 / 语法检查（`Done in` 即通过）。server 入口无外部依赖：
 
 ```bash
 npx --yes esbuild plugin/opencode-providers/index.ts --bundle --platform=node --format=esm \
   --outfile=dist/providers-server.js
-
-npx --yes esbuild plugin/opencode-providers/tui.ts --bundle --platform=node --format=esm \
-  --external:@opencode/plugin/tui --outfile=dist/providers-tui.js
 ```
 
 npm 打包预检（不发布）：`npm pack --dry-run`（确认 `plugin/**/*.ts` + CHANGELOG 进了 tarball）。
@@ -104,7 +95,7 @@ npm 打包预检（不发布）：`npm pack --dry-run`（确认 `plugin/**/*.ts`
 用 opencode 自己的 API（不需要看 TUI）：
 
 ```bash
-opencode api get  /api/plugin       # 自己那条必须 state.status=active、features.server/tui=true；多于 1 条 = 同 id 被发现两次
+opencode api get  /api/plugin       # 自己那条必须 state.status=active、features.server=true；多于 1 条 = 同 id 被发现两次
 opencode api get  /api/integration  # methods 有 key、metadata.source=opencode-providers
 opencode api get  /api/model        # 只列可用 provider 的模型（无凭据时 0 条）
 opencode api get  /api/provider     # activation=auto / package / integrationID / settings.baseURL
@@ -144,9 +135,8 @@ opencode api delete /api/credential/<cred_id>     # 验证完清理，别留假�
 
 ## 维护注册表
 
-源在 `registry/`（`index.json` manifest + `providers/**` + `models/**`）。改完用技能 CLI 的 `commit --push` 提交并推送后，**下一次插件被加载**时才会跟上：
-加载时若缓存已超过 6 小时（TTL）就重新拉取。插件**没有后台定时器**，所以一个连着跑很久的服务不会自己刷新 ——
-想立刻生效就在 `/connect-providers` 弹窗里按 `Ctrl+R`（Force refresh），或 `opencode service restart`。
+源在 `registry/`（`index.json` manifest + `providers/**` + `models/**`）。改完用技能 CLI 的 `commit --push` 提交并推送；
+不等后台检查时，按 [README 的刷新步骤](./README.md#刷新注册表) 对目标目录调用 RPC。
 拉取先抓 manifest（`ETag`）；`revision` 与缓存一致就不重拉子文件，变了才并发拉各分文件并重新聚合；
 网络失败时继续沿用本地缓存，不会把供应商列表清空。
 
@@ -208,7 +198,7 @@ registry/
 | manifest `revision` | `providers/**` + `models/**` 全部文件内容的确定性哈希；子文件改动会连带它一起变，插件据此决定是否重拉 |
 | `provider.json` `package` | 运行时包，如 `@opencode/ai/providers/openai-compatible`（**不要**用旧的 `aisdk:` / `@ai-sdk/*` 写法） |
 | `provider.json` `baseURL` | API 端点；与 `settings` 合并后作为 provider `settings` |
-| `provider.json` `keyLabel` | `/connect-providers` 里 API Key 输入框的提示，默认 `Paste API key`（技能 CLI 保持最小字段，不写它） |
+| `provider.json` `keyLabel` | integration 的 API Key 认证方法标签，默认 `Paste API key`（技能 CLI 保持最小字段，不写它） |
 | `models.json` 的 key | 模型 ID（`provider/model` 里的 model 段）；各项字段见下方 `模型 …` 各行 |
 | 模型 `base` | 引用顶层共享模型（值形如 `<lab>/<model>`，对应 `registry/models/<lab>/<model>.json`），先铺共享参数再用本项覆盖；**只允许覆盖 `modelID` / `name`**，`limit`/`variants`/`input` 属于 canon |
 | 模型 `modelID` | 发给上游的真实模型/部署 ID，默认等于上面的 key |

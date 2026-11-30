@@ -272,7 +272,7 @@ OpenCode 内部已有两种现成做法，可直接照抄：
 > TTL 仍决定是否真正联网（6h 内 tick 只读缓存、零网络），**只有内容真变了（`source === "network"`）才**
 > `integration.reload()` + `provider.reload()`（未变不碰 `/models`）；上游不可达时保留现有注册、下个 tick 重试。
 > 定时器 `unref()`，且 `setup()` 返回的 cleanup 会在**热重载 / location 关闭**时 `clearInterval`（**不泄漏**）；
-> 间隔可用 `options.refreshIntervalMs` 覆盖（≤0 禁用）。**到期后最多 30 分钟就会自动刷新**，不再依赖重启或手动 `ctrl+r`。
+> 间隔可用 `options.refreshIntervalMs` 覆盖（≤0 禁用）。**到期后最多 30 分钟就会自动检查**。
 > 除此之外，"重拉"仍会发生在**插件被(重新)加载**的时刻：opencode 启动、插件安装/换版本、配置变化（文件监视热重载）、显式重启服务。
 >
 > **每次启动 ≠ 每次重拉**：缓存行在全局 `kv` 表里**跨进程/跨启动持久**，所以 6h 内无论启动多少次都**零网络**。
@@ -280,9 +280,8 @@ OpenCode 内部已有两种现成做法，可直接照抄：
 > 把 TTL 压到 1ms 才 `source = "network"`、调用 1 次；过期后服务端回 304 则仍是 `cache`（调用 1 次但**不下 body**，
 > 并把 `fetchedAt` 顺延再管 6h）。
 
-**谁来拉**：只有 **server 入口**（`index.ts`）读注册表 —— 即承载它的 **service 常驻进程**。TUI 入口（`tui.ts`）
-**完全不读注册表**（只注册 `/connect-providers`，命令里通过 `ctx.data.location.integration.list()` 读服务端**已注册**的
-integration，见 `view/connect.ts:113-117`），CLI/其它客户端同理 —— 所以**开多少次 TUI 都不会多拉一次**。
+**谁来拉**：只有 **server 入口**（`index.ts`）读注册表。TUI 与 Desktop 内置 `/connect` 都只读服务端**已注册**的 integration，
+不会直接访问注册表。
 缓存行在全局 `kv` 表（跨 location、跨进程），多个触发并发时最多"几乎同时发两条"，同样无害。
 
 后台定时器也一样：只在 **server 入口**（`index.ts`）里，`setup()` 按 **location 各跑一次**，所以每个 location 一个 timer、
@@ -314,9 +313,8 @@ integration，见 `view/connect.ts:113-117`），CLI/其它客户端同理 —�
 - 非 2xx / 超时 / 网络错误 → **沿用旧缓存**（`source: "stale-cache"`，并 warn 一句）；**一条缓存都没有**时 setup
   只 `console.error` 后 `return` → 插件 `active` 但注册 **0 条**（见上文）。
 
-**想立刻重拉**（不等 6h、不重启）任选其一：在 `/connect-providers` 弹窗里按 `ctrl+r`（**Force refresh**，经 server RPC
-绕过 TTL 并 `provider`/`integration.reload()`；上游不可达时保留原列表并报错）；`opencode service restart`；
-把 `registryUrl` 换成新地址（键不同）；或直接删掉对应 kv 行。
+**想立刻重拉**：使用 [README 中的强制刷新 RPC](../README.md#刷新注册表)。RPC 绕过 TTL，
+成功后重载目标目录的 provider 和 integration；上游不可达时保留原注册并返回错误。
 （一般用不着——TTL 到点后**最多 30 分钟**后台会自动刷新；想让节奏更快/更慢或关掉，用 `options.refreshIntervalMs`。）
 
 **观测**：`console.*` 不进日志（上文），直接读 DB 最准（Node ≥ 22.5 自带 `node:sqlite`，只读打开）：
@@ -431,7 +429,7 @@ OAuth 在 `resolve` 时若距 `expires` 不足 5 分钟会自动 refresh（`:696
 - 注册表在 `registry/`（分文件：`index.json` manifest + `providers/**` + `models/**`），GitHub raw 直供；
 - 根 `package.json` 是 npm 包形态（`exports{./server,./tui,./rpc}`），在 `plugins` 里写 `"@justsilver/opencode-providers"` 安装
   （本地开发可指向工作树**绝对路径目录**；不再提供安装脚本）；
-- 目录内双入口：`index.ts`（server，拉注册表并注册）+ `tui.ts`（只注册 `/connect-providers`，不读注册表）。
+- 只需 `index.ts`（server，拉注册表并注册）；客户端连接交给 OpenCode 内置 `/connect`。
 
 ## 坑 / 注意
 
@@ -460,7 +458,7 @@ opencode **2.0.24** 实测：本地目录插件（或 npm 包）的 server 入�
   - `Provider.ID.make` / `Integration.ID.make` 运行时就是字符串
   - `Provider.Info.empty(id)` = `{ id, name: id, activation: "auto", package: "" }`，反正每个字段都会被覆盖
   - `import type` 会被擦除，所以类型可以照常写（或像本项目一样用结构化本地接口）
-- 同一目录双入口的实测结果：`/api/plugin` 里该条目 `features: { server: true, tui: true }`，一个目录同时被两个运行时接受。
+- 检查 `/api/plugin`：当前包的条目应为 `state.status: "active"`、`features.server: true`。
 
 ### 验证注册是否真的生效（可复用的证据链）
 
@@ -490,7 +488,7 @@ opencode api delete /api/credential/<cred_id>   # 用完清理
 后果：**模型会因为配置的 `activation: enabled` 而无凭据也可见**（`/api/model` 里就有），本插件 `auto` 语义（配了 key 才出现）对这两个 id 失效。
 
 **处理**：要完全走「注册表 + `/connect`」，就把 `opencode.json` 里那些 `providers.<id>` 整块删掉再重启/重载；
-此后 `activation` 才会是 `auto`、`apiKey` 才不会被配置层注入，key 改为在 `/connect-providers` 里粘一次。
+此后 `activation` 才会是 `auto`、`apiKey` 才不会被配置层注入，key 改为在内置 `/connect` 里粘一次。
 反过来，某家若想继续用 `{env:…}`，就别写进注册表 —— **同 id 两边只留一边**。
 
 > 迁移注意：配置里的 `{env:…}` key **不会**自动搬进 opencode 的凭据表，删掉配置块后要重新粘一次
@@ -519,7 +517,7 @@ opencode api delete /api/credential/<cred_id>   # 用完清理
 2. 优先用**配置 options**（不改源码）：把已安装副本的配置写成
    `"plugins": [{ "package": "@justsilver/opencode-providers", "options": { "registryUrl": "http://127.0.0.1:<port>/index.json" } }]`；
    或者只改已安装副本 `registry/source.ts` 的 `DEFAULT_REGISTRY_URL` → `http://127.0.0.1:<port>/index.json`
-   （缓存键含 URL，所以等价于强制重新拉取，不必等 6h TTL；`/connect-providers` 里按 `ctrl+r` 也能强制）；
+   （缓存键含 URL，新地址不需要等 6h TTL）；
 3. 等文件监视热重载，然后断言：
    - `/api/integration` 里出现 `probe-check`，且 `metadata.source`、`keyLabel`、`methods` 的 key 标签**都是注册表里的值**；
    - 无凭据时该 provider 在 `/api/model` 里 **0 条**（`activation: auto` 生效）；
