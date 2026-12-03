@@ -21,7 +21,7 @@
 - **`resolveModelSource` 必须在既有「身份/重复/URL」校验之后调用**：否则既有用例（重复 key 期望 `/已存在模型/`、重复 id 期望 `/已存在/`、baseURL 占用）会先撞上「必须指定模型来源」而变红。
 - **落盘顺序**：`解析 → 组装树 → parseTree 校验 → 写文件（含 canon）→ syncManifest`。**删/建 canon 文件必须发生在 `syncManifest` 之前**（`revision` 是 `models/**`+`providers/**` 的哈希，`store.mjs:81-92`）。
 - `registry/index.json` 与 `revision` 由 CLI 维护；写命令落盘前一律先 `parseTree` 校验。
-- **测试不变量**：测试**禁止写死随仓数据**（供应商 id / 模型 key / lab / `keyLabel` 文案 / 模型数）——期望值从 `tests/helpers/shipped.ts` 的 `registryView(root)` 推导（见 AGENTS.md「运行与验证」）。新建 canon 的测试用**动态 lab**（`freshLab`），别写 `kimi`（Task 6 之后它就是随仓数据）。
+- **测试不变量**：测试**禁止写死随仓数据**（供应商 id / 模型 key / lab / `keyLabel` 文案 / 模型数）——期望值从 `tests/helpers/shipped.ts` 的 `registryView(root)` 推导（见 `docs/npm-distribution-and-testing.md` 的「测试数据铁律」）。新建 canon 的测试用**动态 lab**（`freshLab`），别写 `kimi`（Task 6 之后它就是随仓数据）。
 - 每个 commit 前 `node --test` 全绿；提交信息用**中文**。
 - 技能改动受 **writing-skills Iron Law**：没先跑失败基线（Task 1），不许改技能（Task 7）。
 - 本次**不发 npm 版本**（`files` 白名单只有 `plugin/**` + CHANGELOG）；**`plugin/**` 不改 → 跳过 esbuild 打包冒烟**。

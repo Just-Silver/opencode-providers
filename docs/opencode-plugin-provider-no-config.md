@@ -317,6 +317,21 @@ OpenCode 内部已有两种现成做法，可直接照抄：
 成功后重载目标目录的 provider 和 integration；上游不可达时保留原注册并返回错误。
 （一般用不着——TTL 到点后**最多 30 分钟**后台会自动刷新；想让节奏更快/更慢或关掉，用 `options.refreshIntervalMs`。）
 
+### 刷新与删除按 location 隔离（实测）
+
+provider/model 注册是**按 location 隔离**的：强制刷新 RPC 不带 location 时只刷服务端默认目录
+（`/api/location` 返回的那个），用户所在目录的注册会停在旧状态。现象是 `/api/model`（默认目录）里有新模型、
+模型选择器里没有。排查时按自己所在目录的 location 调 `/api/model`，与默认目录逐一对比——两边模型数不同即是此因。
+
+HTTP 指定 location 只能用**请求头** `x-opencode-directory: <目录>`（2026-10-14 实测：`?location=` → 400；
+`?directory=` / `x-directory` / `x-opencode-location` **静默回落默认目录**，别拿它们的输出对比）。
+响应的 `location.directory` 会回显实际目录，先确认再数模型。
+
+删除方向同理：从注册表移除的模型，在该 location 重新加载注册表前仍会显示；重载时 `provider.reload()`
+按干净注册表重建（内核 `editor.add` 是整条替换），已删模型随之消失。每个 location 独立：
+默认目录干净 ≠ 你所在目录干净；对该 location 刷新即清。`provider.updated` / `model.updated` 事件带有被调用的
+location，模型选择器更新依赖宿主处理这些事件。
+
 **观测**：`console.*` 不进日志（上文），直接读 DB 最准（Node ≥ 22.5 自带 `node:sqlite`，只读打开）：
 
 ```bash
@@ -427,7 +442,7 @@ OAuth 在 `resolve` 时若距 `expires` 不足 5 分钟会自动 refresh（`:696
 
 - 源码在 `plugin/opencode-providers/`（**不放** `.opencode/plugins/`，否则仓库自身成为发现根、与全局安装同 id 相撞）；
 - 注册表在 `registry/`（分文件：`index.json` manifest + `providers/**` + `models/**`），GitHub raw 直供；
-- 根 `package.json` 是 npm 包形态（`exports{./server,./tui,./rpc}`），在 `plugins` 里写 `"@justsilver/opencode-providers"` 安装
+- 根 `package.json` 是 npm 包形态（`exports{./server,./rpc}`），在 `plugins` 里写 `"@justsilver/opencode-providers"` 安装
   （本地开发可指向工作树**绝对路径目录**；不再提供安装脚本）；
 - 只需 `index.ts`（server，拉注册表并注册）；客户端连接交给 OpenCode 内置 `/connect`。
 

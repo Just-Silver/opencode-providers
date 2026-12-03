@@ -121,6 +121,23 @@
 - 断言「无凭据时不在 `/api/model`、有凭据时出现、清理后回到 0」——这正是本插件 `activation: "auto"` 的设计承诺。
 - 与之相对，opencode-goal 的脚本还要读宿主 KV；读 `opencode.db` **必须把 `-wal`/`-shm` 一起复制**，否则只读连接看不到新写入。
 
+### 测试数据铁律
+
+**改注册表数据不许改任何测试代码**。技能 CLI 的日常操作（新增/删除供应商、模型、共享模型）必须是纯数据改动，
+`node --test` 必过。为此：
+
+- 测试禁止写死随仓数据：供应商 id、模型 key、`keyLabel` 文案、模型数、共享模型数都不行。
+  经技能 CLI 新建的供应商没有 `keyLabel`（CLI 不写该字段），不要断言它存在。
+- 期望值一律从 `tests/helpers/shipped.ts` 的 `registryView(root)`（只读）推导。
+- `tests/registry-cli.test.ts` 在临时副本里播种固定锚点供应商 `zz-anchor`：`anchor-shared`（只写 base）/
+  `anchor-override`（覆盖 modelID）/ `anchor-inline`（内联）+ 共享模型 `anchor/base-model`；
+  CLI 测试的操作对象与随仓数据无关。
+- 已实测 11 个场景（+4 家供应商、批量 +4 模型、孤儿共享模型、孤儿→被引用、改名+改 limit、共享模型清空、
+  重建孤儿、批量删模型、删供应商、删到只剩 2 家 / 1 个模型）均零测试改动通过。
+- 聚合是按需拉取，只拉被 `base` 引用的共享模型；不要断言「孤儿共享模型出现在 `registry.models`」。
+  `add-shared-model` 后的孤儿态是合法中间态，测试先清孤儿再断言 `check` 全绿。
+- Node 原生 TS 只擦除类型：class 成员修饰符（`private`）和注释里的 `*/` 都会解析失败，测试 helper 用闭包工厂。
+
 ### 判定「插件到底加载没加载」
 
 - `opencode plugin list` / `/api/plugin` **不能**作为单次热重载的判据（它读后台 service 的缓存）；

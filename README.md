@@ -17,6 +17,13 @@ OpenCode 自带的供应商清单来自 models.dev；**没有额外注册时，�
 opencode plugin add @justsilver/opencode-providers
 ```
 
+升级或卸载时传配置里那串原样（上面这条就是包名）：
+
+```bash
+opencode plugin update @justsilver/opencode-providers
+opencode plugin remove @justsilver/opencode-providers
+```
+
 想指向**别的注册表**（自建/私有）：配置改成对象条目传 options，不用改源码——
 
 ```jsonc

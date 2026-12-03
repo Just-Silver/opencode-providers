@@ -32,7 +32,7 @@ plugin/opencode-providers/             ← 服务端插件源码
 scripts/                               ← changelog.mjs（版本/发布说明）、smoke-api.mjs（真机冒烟）
 tools/open-design/                     ← Open Design 供应商诊断：od_ttft.py、probe_upstream.py（Python，不入 npm 包）
 tests/                                 ← node --test 用例
-docs/                                  ← 深度参考（见「文档地图」）
+docs/                                  ← 深度参考（入口见 docs/README.md）
 ```
 
 > 源码**故意不放在 `.opencode/plugins/` 下**：那是 opencode 的自动发现根，放在那里会让「在本仓库里跑 opencode」
@@ -57,16 +57,12 @@ docs/                                  ← 深度参考（见「文档地图」�
 
 ## 架构与硬约束
 
-完整约束清单见 [AGENTS.md](./AGENTS.md)；设计背景与证据链见 `docs/`。要点：
+架构背景与运行期证据见 [docs/opencode-plugin-provider-no-config.md](./docs/opencode-plugin-provider-no-config.md)；
+不可违反的结构与设计硬约束见 [AGENTS.md](./AGENTS.md) 的「硬约束」。面向贡献者的架构要点：
 
 - **只注册服务端入口**。TUI 与 Desktop 的内置 `/connect` 直接使用宿主的 integration 列表，无需插件客户端 UI。
-- **子代理统一模型已迁出**：本仓不再注册相关命令、策略 RPC 或工具钩子，见[迁移入口](./docs/subagent-model-policy.md)。
-- **server 入口不得 import 任何 `@opencode/*`**（实测会 `Cannot find package '@opencode/plugin'` 而加载失败）；
-  运行时需要的都是普通值（`Plugin.define` 是恒等函数、`Provider.ID.make` 就是字符串）。
-- **相对导入必须带显式扩展名**（`./registry/schema.ts`）。
-- 注册/激活：注册表每家都注册 + `activation: "auto"` + integration 只声明 `key`；
-  凭据存在 opencode 自己的 SQLite，靠 `provider.integrationID === integration.id` 注入。
-- 改注册表**不需要**发插件版本（`schemaVersion` 解耦）。
+- **本仓不含子代理统一模型功能**，见[迁移入口](./docs/subagent-model-policy.md)。
+- **注册表是模型与参数的唯一事实源**：插件不推断、不调供应商 `/v1/models`；改注册表**不需要**发插件版本（`schemaVersion` 解耦）。
 
 ## 测试
 
@@ -80,6 +76,12 @@ node scripts/smoke-api.mjs                                                      
 
 - `smoke-api.mjs` 的鉴权自动读 `~/.local/state/opencode/service.json`；它的 `models` 场景会写入并删除一条
   临时凭据（label `smoke-throwaway`），且只对「当前没有任何凭据」的供应商生效。
+
+### 测试数据铁律
+
+改注册表数据只允许纯数据改动，**不得改任何测试代码**；测试不得写死随仓数据，期望值从测试 helper 推导。
+完整规则、锚点约定与已实测场景见
+[npm-distribution-and-testing.md](./docs/npm-distribution-and-testing.md#测试数据铁律)。
 
 入口打包 / 语法检查（`Done in` 即通过）。server 入口无外部依赖：
 
@@ -103,35 +105,24 @@ opencode api post /api/integration/<id>/connect/key --data '{"key":"sk-test"}'
 opencode api delete /api/credential/<cred_id>     # 验证完清理，别留假凭据
 ```
 
-判定「插件到底加载没加载」：
-
-- `opencode plugin list` / `/api/plugin` **不能**作为单次热重载的判据（它读后台 service 的缓存）；
-  真值看日志：`opencode api --standalone get /api/plugin --print-logs`，找 `msg="loading plugin" entrypoint=…`
-  与 `WARN failed to load plugin … cause=`。
-- **同一插件 id 被发现两次** → supervisor 保留首个，把后来者标 `failed` + `Duplicate plugin ID: <id>`；
-  面板上的红行多半是这个，而不是真加载失败。
-- 插件里的 `console.*` **不会**进 `~/.local/share/opencode/log/opencode.log`（实测）；要复现「拉取 + 解析」是否正常，
-  直接 `node -e` 调 `loadRegistry`（`registry/source.ts` 是注入式设计）。
-- 注册表没生效时，先看 `/api/plugin` 的 `state.status`，再看 server 日志里的 `failed to load plugin ... cause=`。
-- 查注册表缓存（只读，最安全）：
-
-  ```bash
-  node -e "const{DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(process.env.USERPROFILE+'\\.local\\share\\opencode\\opencode.db',{readOnly:true});const ns='plugin:'+[...'opencode-providers'].map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('')+':';for(const r of db.prepare('SELECT key,value FROM kv WHERE key LIKE ?').all(ns+'%')){const v=JSON.parse(r.value);console.log(r.key.slice(ns.length),'|',new Date(v.fetchedAt).toISOString(),'|',v.etag)}"
-  ```
+判定「插件到底加载没加载」：`opencode plugin list` / `/api/plugin` 读的是后台 service 缓存，
+**不能**作为单次热重载的判据；真值看日志（`opencode api --standalone get /api/plugin --print-logs`）。
+完整判据、`console.*` 不进日志的原因、查 `kv` 缓存与探针缓存清理见
+[npm-distribution-and-testing.md](./docs/npm-distribution-and-testing.md) 与
+[no-config 文档](./docs/opencode-plugin-provider-no-config.md)。
 
 换注册表 URL / 删注册表条目后要**触发一次重载**才生效（改文件、重装、重启）；URL 404 时插件沿用旧缓存，
 但**新 key 无缓存时 setup 会直接 return**（插件 active 却注册 0 条）。
 
-### 坑：注册表 id 与 `opencode.json` 里 `providers.<id>` 撞名「各管一半」
+刷新与删除按 location 隔离：不带 location 的 RPC 只刷服务端默认目录，用户所在目录需单独刷新；
+HTTP 排查用 `x-opencode-directory` 请求头。详见
+[opencode-plugin-provider-no-config.md](./docs/opencode-plugin-provider-no-config.md#刷新与删除按-location-隔离实测)。
 
-同一个 id 两边都声明时：integration 的 `metadata.source`/`keyLabel`/`methods` 用**注册表**那份，
-但 provider 的 `activation` 与 `settings.apiKey` 仍是**配置**那份（`enabled` + 明文 env key）
-⇒ 模型无凭据也可见、`auto` 语义失效。要完全走注册表就删掉配置里那一块；只想用 `{env:…}` 就别写进注册表 ——
-**同 id 两边只留一边**。
+### 坑：注册表 id 与 `opencode.json` 里 `providers.<id>` 撞名
 
-> 安全提醒：把 `settings.apiKey` 写成 `{env:VAR}` 时，opencode 会把它**解析成明文**放进 provider settings
-> （`/api/provider` 里肉眼可见）。带 key 的 provider 不要留在 `opencode.json` 里给工具去读。
-> 迁移注意：配置里的 `{env:…}` key **不会**自动搬进 opencode 的凭据表，删掉配置块后要重新粘一次。
+同 id 两边只留一边：要完全走注册表就删掉配置里的 `providers.<id>`；想继续用 `{env:…}` 就别写进注册表。
+「各管一半」的机制、安全提醒与迁移注意见
+[no-config 文档](./docs/opencode-plugin-provider-no-config.md)。
 
 ## 维护注册表
 
@@ -214,7 +205,7 @@ registry/
 
 ### 技能 CLI
 
-`.opencode/skills/opencode-providers-registry/`（其 `SKILL.md` 是给 agent 的路由说明）：
+`.opencode/skills/opencode-providers-registry/`（其 `SKILL.md` 是给 agent 的路由说明，也是 CLI 用法与 `question` 模板的权威来源）：
 
 ```bash
 node .opencode/skills/opencode-providers-registry/scripts/registry.mjs list
@@ -244,6 +235,12 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs push     
 > 没命中就问「家族标签 lab」，**不许自己编 lab、不许默认内联**。完整流程（新增供应商 / 加模型 / 复用共享模型，及一次性 `question` 模板）见
 > `.opencode/skills/opencode-providers-registry/SKILL.md`。
 
+### 修改技能
+
+- `.opencode/skills/` **不是**插件发现根（发现器只扫 `<config>/plugin`、`<config>/plugins`），放在这里安全。
+- 改技能前先做**基线对比**：无技能跑一遍 → 改技能 → 有技能再跑一遍。重点检查基线偏差是否复现：
+  自行加 `keyLabel`、把 `limit`/`variants`/`input` 拉到 provider 层、未命中 lab 时直接内联。
+
 ## 发版
 
 - **版本单一事实源 = `package.json` 的 `version`**：CI/CD 用 `node scripts/changelog.mjs check [--tag vX.Y.Z]` 校验
@@ -271,6 +268,6 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs push     
 - 相对导入带显式扩展名；**不留死代码**（声明了却没人用的 export / 可达不到的钩子都算）。
 - 临时文件/探针用完清理，别留在用户机器上（探针注册表还要删掉它留下的 `kv` 缓存行）。
 
-## 文档地图
+## 文档
 
-本仓各文档的职责（哪份负责什么 / 不写什么）见 [AGENTS.md 的「文档地图」](./AGENTS.md#文档地图)——唯一索引，此处不重复。
+本仓各文档的唯一索引（哪份负责什么 / 不写什么）见 [docs/README.md](./docs/README.md)，此处不重复。

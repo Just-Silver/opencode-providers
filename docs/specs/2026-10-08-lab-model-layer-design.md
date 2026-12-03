@@ -110,7 +110,7 @@ registry/providers/<id>/models.json     { "<key>": { "base": "<lab>/<model>", "m
 
 ## 测试策略
 
-- **保持既有不变量：改注册表数据零改测试**（见 AGENTS.md「运行与验证」铁律）。
+- **保持既有不变量：改注册表数据零改测试**（见 `docs/npm-distribution-and-testing.md` 的「测试数据铁律」）。
 - `tests/registry-cli.test.ts`：锚点供应商改用 `--lab` / `--base` / `--inline` 三种形态；新增用例
   - `--lab` 建 canon（含 `--lab-key` 与 key 不同）
   - `--lab` 撞已存在 canon → 报错

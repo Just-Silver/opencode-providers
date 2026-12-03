@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 文档治理：`AGENTS.md` 收敛为 agent 行为约束、工作流程与验证入口，技术设计、运行原理与踩坑迁入职责文档；新增 `docs/README.md` 作为唯一文档索引，`AGENTS.md` 不再维护文档地图。测试数据铁律与 location 隔离口径分别落盘到 `docs/npm-distribution-and-testing.md` 与 `docs/opencode-plugin-provider-no-config.md`。
+
 ## [0.3.5] - 2026-12-01
 
 ### Changed
