@@ -21,7 +21,7 @@
 
 ## 工程、分发与运维
 
-- [package-and-testing.md](./package-and-testing.md) — 包形状（Git 安装）、测试与冒烟实践（含测试数据铁律）。不写注册表数据结构、插件注册与模型暴露原理。
+- [npm-distribution-and-testing.md](./npm-distribution-and-testing.md) — npm 包形态、发布策略、测试与冒烟实践（含测试数据铁律）。不写注册表数据结构、插件注册与模型暴露原理。
 - [tools/open-design/README.md](../tools/open-design/README.md) — Open Design 供应商诊断工具：延迟测量 / 上游探测 / 工具调用分片验证。不写插件实现与注册表数据。
 
 ## 迁移入口

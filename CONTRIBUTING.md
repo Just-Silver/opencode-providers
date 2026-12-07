@@ -30,13 +30,13 @@ plugin/opencode-providers/             ← 服务端插件源码
   registry/                            ← 纯逻辑：schema 校验 / 分文件聚合 / 拉取缓存
 .opencode/skills/opencode-providers-registry/   ← 维护注册表的技能与 CLI
 scripts/                               ← changelog.mjs（版本/发布说明）、smoke-api.mjs（真机冒烟）
-tools/open-design/                     ← Open Design 供应商诊断：od_ttft.py、probe_upstream.py（Python，不入安装包）
+tools/open-design/                     ← Open Design 供应商诊断：od_ttft.py、probe_upstream.py（Python，不入 npm 包）
 tests/                                 ← node --test 用例
 docs/                                  ← 深度参考（入口见 docs/README.md）
 ```
 
 > 源码**故意不放在 `.opencode/plugins/` 下**：那是 opencode 的自动发现根，放在那里会让「在本仓库里跑 opencode」
-> 与已安装的那份**同 id 相撞**，supervisor 保留首个、把后来者标成 `failed`（`Duplicate plugin ID: opencode-providers`），
+> 与 npm 那份**同 id 相撞**，supervisor 保留首个、把后来者标成 `failed`（`Duplicate plugin ID: opencode-providers`），
 > `/plugins` 面板出现一条误导性的红行。
 
 ## 本地开发（直接跑工作树）
@@ -53,7 +53,7 @@ docs/                                  ← 深度参考（入口见 docs/README.
 ```
 
 - 改完源码会被文件监视**热重载**，无需发布、也无需 `npm install`；必要时 `opencode service restart`。
-- 它和远端安装的那份**同 id**，别同时留着两条，否则 `/plugins` 面板会出现一条 `failed`。
+- 它和 npm 包**同 id**，别同时留着两条，否则 `/plugins` 面板会出现一条 `failed`。
 
 ## 架构与硬约束
 
@@ -81,7 +81,7 @@ node scripts/smoke-api.mjs                                                      
 
 改注册表数据只允许纯数据改动，**不得改任何测试代码**；测试不得写死随仓数据，期望值从测试 helper 推导。
 完整规则、锚点约定与已实测场景见
-[package-and-testing.md](./docs/package-and-testing.md#测试数据铁律)。
+[npm-distribution-and-testing.md](./docs/npm-distribution-and-testing.md#测试数据铁律)。
 
 入口打包 / 语法检查（`Done in` 即通过）。server 入口无外部依赖：
 
@@ -90,7 +90,7 @@ npx --yes esbuild plugin/opencode-providers/index.ts --bundle --platform=node --
   --outfile=dist/providers-server.js
 ```
 
-npm 打包内容预检（不发布）：`npm pack --dry-run`（Git 安装按这份文件清单取用，确认 `plugin/**/*.ts` + CHANGELOG 在里面）。
+npm 打包预检（不发布）：`npm pack --dry-run`（确认 `plugin/**/*.ts` + CHANGELOG 进了 tarball）。
 
 ## 验证注册真的生效
 
@@ -108,7 +108,7 @@ opencode api delete /api/credential/<cred_id>     # 验证完清理，别留假�
 判定「插件到底加载没加载」：`opencode plugin list` / `/api/plugin` 读的是后台 service 缓存，
 **不能**作为单次热重载的判据；真值看日志（`opencode api --standalone get /api/plugin --print-logs`）。
 完整判据、`console.*` 不进日志的原因、查 `kv` 缓存与探针缓存清理见
-[package-and-testing.md](./docs/package-and-testing.md) 与
+[npm-distribution-and-testing.md](./docs/npm-distribution-and-testing.md) 与
 [no-config 文档](./docs/opencode-plugin-provider-no-config.md)。
 
 换注册表 URL / 删注册表条目后要**触发一次重载**才生效（改文件、重装、重启）；URL 404 时插件沿用旧缓存，
@@ -241,15 +241,24 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs push     
 - 改技能前先做**基线对比**：无技能跑一遍 → 改技能 → 有技能再跑一遍。重点检查基线偏差是否复现：
   自行加 `keyLabel`、把 `limit`/`variants`/`input` 拉到 provider 层、未命中 lab 时直接内联。
 
-## 版本与分发
+## 发版
 
-- **安装/升级走 Git 规格**：`opencode plugin add "@justsilver/opencode-providers@git+https://github.com/Just-Silver/opencode-providers.git"`。
-  不写 ref：装默认分支，**不自动更新**（手动 `opencode plugin update`）；写分支 ref（如 `#main`）才会自动跟随（`Npm.follows` 只在 ref 是分支时返回 true）；tag / commit 固定。
-- **版本单一事实源 = `package.json` 的 `version`**：CI 用 `node scripts/changelog.mjs check` 校验
-  `package.json == CHANGELOG 顶部版本小节`。要发版时先把 `[Unreleased]` 整理成
-  `## [x.y.z] - YYYY-MM-DD`，再 `npm version <ver> --no-git-tag-version`（只改 `package.json`）并提交。
-- **tag 用于固定安装 ref**：`git tag vX.Y.Z && git push origin vX.Y.Z`。
-  `.github/workflows/release.yml` 只在 tag 上校验版本并建/更新 GitHub Release，**不发布 npm**。
+- **版本单一事实源 = `package.json` 的 `version`**：CI/CD 用 `node scripts/changelog.mjs check [--tag vX.Y.Z]` 校验
+  `tag == package.json == CHANGELOG 顶部版本小节` 三处一致，不一致**不产生任何发布动作**；
+  Release 正文用 `node scripts/changelog.mjs notes --out …` 从 CHANGELOG 该小节截取（不是 `git log` 堆砌）。
+- **预发布优先**：先发 `x.y.z-beta.n` 到 npm 的 **`next`**（`publishConfig.tag = next`），验证后再发正式版到 `latest`。
+- **流程**：整理 `CHANGELOG.md` 的 `[Unreleased]` 成 `## [x.y.z(-beta.n)] - YYYY-MM-DD`
+  → `npm version <ver> --no-git-tag-version`（只改 `package.json`）→ commit
+  → 预发布 push tag `vX.Y.Z-beta.n`（或 Actions → Release → Run workflow 勾 `publish`）。
+- **正式版只能手动**：`npm version x.y.z --no-git-tag-version` → commit → `git push origin main`，然后
+  **Actions → Release → Run workflow 勾 `publish` + `stable`**（会发 `latest` + 补建 tag `vX.Y.Z` + 建 Release）。
+  **不要**直接 push 正式 tag：那会被流水线拦下（这正是防止误发正式版的闸门）。
+- **认证走 npm Trusted Publishing（OIDC，`id-token: write`，无长期 token）**：但**包必须已存在**，
+  所以**首个版本要人工在自己的交互式终端发一次**（`npm login` + `npm publish --tag next`）——npm 侧的 trust 关系
+  挂在已存在的包上，且新建 trust 配置有 2 天有效期。完整 runbook 与核对项见 `docs/npm-distribution-and-testing.md` §5。
+- 预检用 `npm pack --dry-run`，**别用 `npm publish --dry-run`**（后者会因「版本已存在」而报错，哪怕只是想预检）。
+- **发布后 tarball 有传播延迟**：packument（版本/dist-tag）已可见，但 tarball URL 仍 404，
+  `opencode plugin update` 会报 `404 ...tgz`；等几分钟重试即可（不是发布失败）。
 - `.github/workflows/ci.yml` 在 push main / PR 上跑「版本一致性 + `node --test` + 注册表 validate/check」；
   **没有 lint/typecheck/formatter**。
 

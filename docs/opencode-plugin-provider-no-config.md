@@ -443,8 +443,8 @@ OAuth 在 `resolve` 时若距 `expires` 不足 5 分钟会自动 refresh（`:696
 
 - 源码在 `plugin/opencode-providers/`（**不放** `.opencode/plugins/`，否则仓库自身成为发现根、与全局安装同 id 相撞）；
 - 注册表在 `registry/`（分文件：`index.json` manifest + `providers/**` + `models/**`），GitHub raw 直供；
-- 根 `package.json` 是包形态（`exports{./server,./rpc}`），在 `plugins` 里写 Git 规格
-  `"@justsilver/opencode-providers@git+https://github.com/Just-Silver/opencode-providers.git"` 安装（本地开发可指向工作树**绝对路径目录**；不提供安装脚本）；
+- 根 `package.json` 是 npm 包形态（`exports{./server,./rpc}`），在 `plugins` 里写 `"@justsilver/opencode-providers"` 安装
+  （本地开发可指向工作树**绝对路径目录**；不提供安装脚本）；
 - 只需 `index.ts`（server，拉注册表并注册）；客户端连接交给 OpenCode 内置 `/connect`。
 
 ## 坑 / 注意
@@ -531,7 +531,7 @@ opencode api delete /api/credential/<cred_id>   # 用完清理
 1. 本地起一个 HTTP 服务，按**分文件形态**回：`/index.json`（manifest，`providers:["probe-check"]`）+ `/providers/probe-check/provider.json`
    + `/providers/probe-check/models.json`（放一个不会撞名的 `probe-check` provider）；
 2. 优先用**配置 options**（不改源码）：把已安装副本的配置写成
-   `"plugins": [{ "package": "@justsilver/opencode-providers@git+https://github.com/Just-Silver/opencode-providers.git", "options": { "registryUrl": "http://127.0.0.1:<port>/index.json" } }]`；
+   `"plugins": [{ "package": "@justsilver/opencode-providers", "options": { "registryUrl": "http://127.0.0.1:<port>/index.json" } }]`；
    或者只改已安装副本 `registry/source.ts` 的 `DEFAULT_REGISTRY_URL` → `http://127.0.0.1:<port>/index.json`
    （缓存键含 URL，新地址不需要等 30 分钟 TTL）；
 3. 等文件监视热重载，然后断言：
