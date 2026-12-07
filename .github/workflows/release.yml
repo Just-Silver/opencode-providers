@@ -1,6 +1,6 @@
 name: Release
 
-# 分发走 Git 规格（`github:Just-Silver/opencode-providers` / `#vX.Y.Z`），**不发布 npm**。
+# 分发走 Git 规格（`@justsilver/opencode-providers@git+https://github.com/Just-Silver/opencode-providers.git` / `#vX.Y.Z`），**不发布 npm**。
 #
 #   打 tag `vX.Y.Z` → 校验版本一致性 → 用 CHANGELOG 建/更新 GitHub Release
 #   手动运行      → 按 `package.json` 的版本补建 tag（若不存在）并建 Release

@@ -14,16 +14,16 @@ OpenCode 自带的供应商清单来自 models.dev；**没有额外注册时，�
 ## 安装
 
 ```bash
-opencode plugin add "github:Just-Silver/opencode-providers"
+opencode plugin add "@justsilver/opencode-providers@git+https://github.com/Just-Silver/opencode-providers.git"
 ```
 
-默认装默认分支（当前是 `main`），**不会自动更新**；需要时手动 `opencode plugin update`。要固定版本就写 tag / commit（如 `...#v0.3.5`），想让宿主自动跟随某个分支再显式写 ref（如 `...#main`）。安装时按仓库的 `files` 白名单打包，只需要本机有 `git`。
+默认装默认分支（当前是 `main`），**不会自动更新**；需要时手动 `opencode plugin update`。要固定版本就在末尾加 `#<tag>` 或 `#<commit>`（如 `…providers.git#v0.3.5`），想让宿主自动跟随某个分支再写 `#<分支>`（如 `…providers.git#main`）。安装时按仓库的 `files` 白名单打包，只需要本机有 `git`。
 
 升级或卸载时传配置里那串原样：
 
 ```bash
-opencode plugin update "github:Just-Silver/opencode-providers"
-opencode plugin remove "github:Just-Silver/opencode-providers"
+opencode plugin update "@justsilver/opencode-providers@git+https://github.com/Just-Silver/opencode-providers.git"
+opencode plugin remove "@justsilver/opencode-providers@git+https://github.com/Just-Silver/opencode-providers.git"
 ```
 
 想指向**别的注册表**（自建/私有）：配置改成对象条目传 options，不用改源码——
@@ -31,7 +31,7 @@ opencode plugin remove "github:Just-Silver/opencode-providers"
 ```jsonc
 {
   "plugins": [
-    { "package": "github:Just-Silver/opencode-providers", "options": { "registryUrl": "https://example.com/registry/index.json" } }
+    { "package": "@justsilver/opencode-providers@git+https://github.com/Just-Silver/opencode-providers.git", "options": { "registryUrl": "https://example.com/registry/index.json" } }
   ]
 }
 ```
