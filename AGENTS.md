@@ -1,7 +1,7 @@
 # 项目定位
 
 `opencode-providers`：把自维护注册表里的供应商与模型在 opencode 运行期注册，实现零 `opencode.json` 接入。
-只通过 npm 包分发（`@justsilver/opencode-providers`）；注册表、注册表维护技能与诊断工具都在本仓。
+通过 Git 规格分发与安装（`github:Just-Silver/opencode-providers#main`）；注册表、注册表维护技能与诊断工具都在本仓。
 本仓不含子代理统一模型功能，该功能由独立项目维护（迁移入口见文档总入口）。
 
 <!-- 职责（AI agent）：行为约束、工作流程与验证入口。技术设计与踩坑见 docs/README.md 指向的职责文档。 -->
@@ -14,12 +14,12 @@
 
 ## 结构与分发
 
-- 只通过 npm 包分发（`plugins` / `opencode plugin add`），没有安装脚本；本地开发把 `plugins` 指向工作树绝对路径目录。
-- 插件源码在 `plugin/opencode-providers/`，不得放进 `.opencode/plugins/`（会与 npm 那份同 id 相撞）。
+- 分发走 Git 规格：`opencode plugin add "github:Just-Silver/opencode-providers#main"`，没有安装脚本；本地开发把 `plugins` 指向工作树绝对路径目录。
+- 插件源码在 `plugin/opencode-providers/`，不得放进 `.opencode/plugins/`（会与已安装的那份同 id 相撞）。
 - 只注册服务端入口 `index.ts`；不得触碰 `context.ui`，不维护独立连接命令。
 - server 入口不得 import 任何 `@opencode/*`；运行时只用普通值或本地结构化类型。
 - 相对导入必须带显式扩展名（如 `./registry/schema.ts`）。
-- 根 `package.json` 为 npm 包形态：`type: module`，导出 `./server` / `./rpc`，`files` 白名单，`publishConfig.tag = next`。
+- 根 `package.json` 只定义插件入口与打包白名单：`type: module`，导出 `.` / `./server` / `./rpc`，`files` 白名单（Git 安装按它取文件）。
 
 ## 设计
 
@@ -42,7 +42,7 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs check --s
 node scripts/smoke-api.mjs --list   # 真机冒烟场景
 node scripts/smoke-api.mjs          # 插件已加载 / 供应商已注册 / 凭据→模型→清理
 npx --yes esbuild plugin/opencode-providers/index.ts --bundle --platform=node --format=esm --outfile=dist/providers-server.js
-npm pack --dry-run                  # 只做打包预检，别用 npm publish --dry-run
+npm pack --dry-run                  # 打包内容预检（Git 安装按同一份文件清单取用）
 ```
 
 - 本项目没有 lint / typecheck / formatter：改完必须自己跑单测 + esbuild；注册表改动另跑 validate / check。
@@ -54,10 +54,11 @@ npm pack --dry-run                  # 只做打包预检，别用 npm publish --
 - 临时文件放系统临时目录，收尾时清理；只保留明确告知过的配置备份。
 - 不留死代码：声明了却没人用的 export 或不可达的钩子都算。
 
-# 发版
+# 分发与版本
 
-- 版本单一事实源是 `package.json` 的 `version`；预发布优先（`next`），正式版只能手动发 `latest`。
-- 完整流程与人工首发约束见 `CONTRIBUTING.md`「发版」和 `docs/npm-distribution-and-testing.md`。
+- 安装/升级走 Git 规格：`#main` 跟随分支，tag / commit 固定不自动更新。
+- 版本单一事实源是 `package.json` 的 `version`；tag（`vX.Y.Z`）用于固定安装 ref。
+- npm 发布不是使用前提；发布链路是否保留由用户决定，细节见 `CONTRIBUTING.md`「版本与分发」。
 
 # 技能
 

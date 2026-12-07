@@ -14,14 +14,16 @@ OpenCode 自带的供应商清单来自 models.dev；**没有额外注册时，�
 ## 安装
 
 ```bash
-opencode plugin add @justsilver/opencode-providers
+opencode plugin add "github:Just-Silver/opencode-providers#main"
 ```
 
-升级或卸载时传配置里那串原样（上面这条就是包名）：
+`#main` 表示跟随主分支；要固定到某个版本就换成 tag 或 commit（如 `...#v0.3.5`）。安装时会按仓库的 `files` 白名单打包，只需要本机有 `git`。
+
+升级或卸载时传配置里那串原样：
 
 ```bash
-opencode plugin update @justsilver/opencode-providers
-opencode plugin remove @justsilver/opencode-providers
+opencode plugin update "github:Just-Silver/opencode-providers#main"
+opencode plugin remove "github:Just-Silver/opencode-providers#main"
 ```
 
 想指向**别的注册表**（自建/私有）：配置改成对象条目传 options，不用改源码——
@@ -29,7 +31,7 @@ opencode plugin remove @justsilver/opencode-providers
 ```jsonc
 {
   "plugins": [
-    { "package": "@justsilver/opencode-providers", "options": { "registryUrl": "https://example.com/registry/index.json" } }
+    { "package": "github:Just-Silver/opencode-providers#main", "options": { "registryUrl": "https://example.com/registry/index.json" } }
   ]
 }
 ```
@@ -70,13 +72,13 @@ opencode api post /api/rpc/opencode-providers/refresh -H "x-opencode-directory: 
 
 | 现象 | 原因 / 处理 |
 |---|---|
-| `/plugins` 面板里本插件有**一条 `failed`** | 同一插件 id 被发现两次（例：`opencode.json` 里配了 npm 包，某个项目的 `.opencode/plugins/` 里又放了一份；或本地绝对路径与 npm 包同时留着）。supervisor 保留首个、把后来者标成 `failed`，错误信息是 `Duplicate plugin ID: opencode-providers`。删掉多余的那份即可 |
+| `/plugins` 面板里本插件有**一条 `failed`** | 同一插件 id 被发现两次（例：`opencode.json` 里配了 Git 规格，某个项目的 `.opencode/plugins/` 里又放了一份；或本地绝对路径与已安装的那份同时留着）。supervisor 保留首个、把后来者标成 `failed`，错误信息是 `Duplicate plugin ID: opencode-providers`。删掉多余的那份即可 |
 | `/connect` 找不到注册表中的供应商 | 确认当前 OpenCode 服务加载了插件，并在相同目录下查看 `/api/plugin` 的 `state.status` 是否为 `active` |
 | 模型选择器里看不到新供应商 | 先通过 `/connect` 保存 API Key；未连接的供应商不会出现在模型选择器里 |
 
 ## 开发与贡献
 
-想改插件代码、维护注册表数据、或了解测试与发版流程：见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
+想改插件代码、维护注册表数据、或了解测试与分发流程：见 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
 ## 许可
 
