@@ -304,7 +304,8 @@ OpenCode 内部已有两种现成做法，可直接照抄：
 
 - 先抓 **manifest**（`index.json`，带 `If-None-Match`）。**稳态只发这 1 次请求**——`revision` 没变就不碰子文件。
 - `200` → 按 `revision` 决定是否拉子文件：
-  - `revision` 与缓存一致 → 不重拉子文件，只顺延 `fetchedAt`（`source: "cache"`）。
+  - `revision` 与缓存一致**且缓存体覆盖 manifest 列出的全部供应商** → 不重拉子文件，只顺延 `fetchedAt`（`source: "cache"`）。
+  - `revision` 一致但缓存体缺供应商（上次构建时该家的子文件瞬时失败被跳过）→ 视为不完整并重建；否则缺的供应商会被**永久隐藏**，连强制刷新都不生效。
   - `revision` 变了 → 并发拉 `providers/<id>/{provider,models}.json` + 被引用的 `models/<lab>/<model>.json`，
     **逐家校验**后聚合：某家拉取/JSON/字段非法（或 `base` 指向不存在的共享模型）→ **只跳过该家**并计入 `warnings`，
     其余照常；成功则写新 `etag`+`revision`+`fetchedAt`+`body`（`source: "network"`）。
@@ -313,7 +314,7 @@ OpenCode 内部已有两种现成做法，可直接照抄：
 - 非 2xx / 超时 / 网络错误 → **沿用旧缓存**（`source: "stale-cache"`，并 warn 一句）；**一条缓存都没有**时 setup
   只 `console.error` 后 `return` → 插件 `active` 但注册 **0 条**（见上文）。
 
-**想立刻重拉**：TUI 里执行 `/refresh-providers`（服务端命令，中文描述；失败会把原因抛给宿主显示），
+**想立刻重拉**：TUI 里执行 `/refresh-providers`（服务端命令，中文描述；失败或有供应商被跳过时把原因抛给宿主显示，完全成功时静默），
 或用 [README 中的强制刷新 RPC](../README.md#刷新注册表)。两者都绕过 TTL，
 成功后重载目标目录的 provider 和 integration；上游不可达时保留原注册并返回错误。
 （一般用不着——TTL 到点后**最多 5 分钟**后台会自动刷新；想让检查节奏更快/更慢或关掉，用 `options.refreshIntervalMs`。）

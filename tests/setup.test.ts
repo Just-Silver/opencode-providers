@@ -383,6 +383,16 @@ test("刷新命令失败时抛错，且不动已注册内容", async () => {
   assert.equal(state.providers.length, PROVIDER_IDS.length, "旧注册结果不应被清空")
 })
 
+test("刷新命令：部分供应商被跳过时抛错，不再静默成功", async () => {
+  const state = fakeContext()
+  const tree = { ...REGISTRY_TREE }
+  delete tree[`providers/${PROVIDER_IDS[0]!}/models.json`]
+  const { fetch } = treeFetch(tree)
+  await withFetch(fetch, () => plugin.setup(state.ctx))
+
+  await assert.rejects(withFetch(fetch, () => state.commands[0]!.execute({})), /跳过/)
+})
+
 test("宿主没有 ctx.command 时 setup 仍照常注册（命令不可用不应拖垮注册）", async () => {
   const state = fakeContext()
   delete state.ctx.command

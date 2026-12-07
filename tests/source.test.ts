@@ -129,6 +129,26 @@ test("④ revision 未变 → 不重拉子文件", async () => {
   assert.equal(calls.length, 1)
 })
 
+test("④b revision 未变但缓存缺少 manifest 列出的供应商 → 重建（force 同样）", async () => {
+  const files = filesFor(REV1, {
+    acme: { provider: acmeProvider, models: acmeModels },
+    ghost: { provider: { name: "Ghost", package: "pkg" }, models: { m: { limit: { context: 5, output: 1 } } } },
+  })
+  for (const force of [false, true]) {
+    // 模拟一次瞬时子文件失败留下的不完整缓存：revision 已是含 ghost 的 REV1，body 却只有 acme。
+    const cache = memoryStore({ etag: '"v1"', revision: REV1, fetchedAt: NOW - 10_000_000, body: BODY1 })
+    const { fetch, calls } = registryFetch(files)
+    const result = await loadRegistry({ store: cache.store, fetch, url: MANIFEST_URL, now: () => NOW, ttlMs: TTL, force })
+    assert.equal(result.ok, true)
+    if (result.ok) {
+      assert.equal(result.source, "network", `force=${force} 应重建`)
+      assert.ok(Object.keys(result.registry.providers).includes("ghost"), `force=${force} 应补回 ghost`)
+    }
+    assert.ok(calls.length > 1, `force=${force} 应重拉子文件`)
+    assert.equal(cache.current()?.revision, REV1)
+  }
+})
+
 test("⑤ revision 变化 → 重拉子文件并写缓存（含新家）", async () => {
   const cache = memoryStore({ etag: '"v1"', revision: REV1, fetchedAt: NOW - 10_000_000, body: BODY1 })
   const files = filesFor(REV2, {

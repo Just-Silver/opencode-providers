@@ -134,6 +134,7 @@ export default {
         models: countModels(result.registry),
         source: result.source,
         fetchedAt: result.fetchedAt,
+        warnings: [...result.warnings],
       }
     }
 
@@ -156,6 +157,11 @@ export default {
           execute: async () => {
             const result = await refresh()
             if (!result.ok) throw new Error(`刷新供应商注册表失败：${result.errors.join("；")}`)
+            // A partial build still returns ok, so surface the skipped entries instead of
+            // reporting a silent success that leaves a provider missing.
+            if (result.warnings !== undefined && result.warnings.length > 0) {
+              throw new Error(`刷新供应商注册表未完全成功，以下条目被跳过：${result.warnings.join("；")}`)
+            }
           },
         })
       })

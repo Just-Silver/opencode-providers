@@ -133,10 +133,13 @@ export async function loadRegistry(options: LoadRegistryOptions): Promise<LoadRe
   }
 
   // Short-circuit: same revision and a healthy cached aggregate → no child
-  // fetches. A corrupt cached body falls through and is rebuilt.
+  // fetches. A corrupt cached body falls through and is rebuilt. So does an
+  // *incomplete* one: a partial build (a provider skipped after a transient
+  // child-fetch failure) is written under the same revision, and trusting it
+  // would hide that provider until upstream's revision changes.
   if (cached !== undefined && cached.revision !== undefined && cached.revision === manifest.manifest.revision) {
     const parsed = parseBody(cached.body)
-    if (parsed.ok) {
+    if (parsed.ok && coversProviders(parsed.registry, manifest.manifest.providers)) {
       const entry = {
         ...cached,
         ...(manifestEtag === undefined ? {} : { etag: manifestEtag }),
@@ -179,6 +182,11 @@ function success(
   warnings: readonly string[] = [],
 ): LoadRegistryResult {
   return { ok: true, registry, source, fetchedAt, warnings }
+}
+
+/** A cached aggregate may only be reused if the manifest's whole provider set survived its build. */
+function coversProviders(registry: Registry, providerIDs: readonly string[]): boolean {
+  return providerIDs.every((id) => id in registry.providers)
 }
 
 /** A cache-write failure must never break loading; the payload is served regardless. */

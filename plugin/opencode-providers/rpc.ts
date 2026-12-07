@@ -16,6 +16,7 @@ export const registryRpc = {
           source: { type: "string" },
           fetchedAt: { type: "number" },
           errors: { type: "array", items: { type: "string" } },
+          warnings: { type: "array", items: { type: "string" } },
         },
         required: ["ok"],
         additionalProperties: false,
@@ -32,4 +33,5 @@ export interface RefreshSummary {
   readonly source?: string
   readonly fetchedAt?: number
   readonly errors?: readonly string[]
+  readonly warnings?: readonly string[]
 }

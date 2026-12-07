@@ -53,7 +53,7 @@ opencode plugin remove @justsilver/opencode-providers
 opencode api post /api/rpc/opencode-providers/refresh -H "x-opencode-directory: /path/to/project" -d '{"input":{}}'
 ```
 
-把目录替换成当前会话所在目录。终端和 Desktop 如果连接的是不同服务，需要刷新对应的服务。响应中 `output.ok: false` 表示刷新失败，旧注册仍保留。
+把目录替换成当前会话所在目录。终端和 Desktop 如果连接的是不同服务，需要刷新对应的服务。响应中 `output.ok: false` 表示刷新失败，旧注册仍保留；`output.warnings` 非空表示有供应商被跳过（命令入口会把它们当作失败显示）。
 
 ### 子代理功能已独立
 
