@@ -1,7 +1,7 @@
 # 项目定位
 
 `opencode-providers`：把自维护注册表里的供应商与模型在 opencode 运行期注册，实现零 `opencode.json` 接入。
-通过 Git 规格分发与安装（`github:Just-Silver/opencode-providers#main`）；注册表、注册表维护技能与诊断工具都在本仓。
+通过 Git 规格分发与安装（`github:Just-Silver/opencode-providers`）；注册表、注册表维护技能与诊断工具都在本仓。
 本仓不含子代理统一模型功能，该功能由独立项目维护（迁移入口见文档总入口）。
 
 <!-- 职责（AI agent）：行为约束、工作流程与验证入口。技术设计与踩坑见 docs/README.md 指向的职责文档。 -->
@@ -14,7 +14,7 @@
 
 ## 结构与分发
 
-- 分发走 Git 规格：`opencode plugin add "github:Just-Silver/opencode-providers#main"`，没有安装脚本；本地开发把 `plugins` 指向工作树绝对路径目录。
+- 分发走 Git 规格：`opencode plugin add "github:Just-Silver/opencode-providers"`，没有安装脚本；本地开发把 `plugins` 指向工作树绝对路径目录。
 - 插件源码在 `plugin/opencode-providers/`，不得放进 `.opencode/plugins/`（会与已安装的那份同 id 相撞）。
 - 只注册服务端入口 `index.ts`；不得触碰 `context.ui`，不维护独立连接命令。
 - server 入口不得 import 任何 `@opencode/*`；运行时只用普通值或本地结构化类型。
@@ -56,7 +56,7 @@ npm pack --dry-run                  # 打包内容预检（Git 安装按同一�
 
 # 分发与版本
 
-- 安装/升级走 Git 规格：`#main` 跟随分支，tag / commit 固定不自动更新。
+- 安装/升级走 Git 规格：不写 ref 装默认分支、不自动更新；写分支 ref 才会自动跟随，tag / commit 固定不自动更新。
 - 版本单一事实源是 `package.json` 的 `version`；tag（`vX.Y.Z`）用于固定安装 ref。
 - 不发布 npm：`.github/workflows/release.yml` 只在 tag 上校验版本并建 GitHub Release。
 

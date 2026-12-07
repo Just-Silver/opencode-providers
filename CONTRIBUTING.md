@@ -243,8 +243,8 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs push     
 
 ## 版本与分发
 
-- **安装/升级走 Git 规格**：`opencode plugin add "github:Just-Silver/opencode-providers#main"`。
-  `#main` 跟随分支（宿主的 `Npm.follows` 只在 ref 是分支时返回 true）；tag / commit 固定、不自动更新。
+- **安装/升级走 Git 规格**：`opencode plugin add "github:Just-Silver/opencode-providers"`。
+  不写 ref：装默认分支，**不自动更新**（手动 `opencode plugin update`）；写分支 ref（如 `#main`）才会自动跟随（`Npm.follows` 只在 ref 是分支时返回 true）；tag / commit 固定。
 - **版本单一事实源 = `package.json` 的 `version`**：CI 用 `node scripts/changelog.mjs check` 校验
   `package.json == CHANGELOG 顶部版本小节`。要发版时先把 `[Unreleased]` 整理成
   `## [x.y.z] - YYYY-MM-DD`，再 `npm version <ver> --no-git-tag-version`（只改 `package.json`）并提交。

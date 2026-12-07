@@ -2,7 +2,7 @@
 
 <!-- 职责（本项目工程）：包形状（Git 安装）/ 测试与冒烟实践；npm 发布链路作为历史记录保留。不写注册表数据，也不写插件运行原理。 -->
 
-> **状态（2026-12-07）：npm 分发已停用。** 现通过 Git 规格安装（`github:Just-Silver/opencode-providers#main`），
+> **状态（2026-12-07）：npm 分发已停用。** 现通过 Git 规格安装（`github:Just-Silver/opencode-providers`），
 > `.github/workflows/release.yml` 只在 tag 上建 GitHub Release，不再 `npm publish`。
 > §1 的包形状、§4 的测试仍适用；§3、§5 是 npm 发布链路的历史记录，不再执行。
 
@@ -13,7 +13,7 @@
 ## 0. 一句话
 
 本插件走 **Git 规格分发**：`package.json` 仍是版本单一来源，安装/升级用
-`opencode plugin add "github:Just-Silver/opencode-providers#main"`（`#main` 跟随分支，tag/commit 固定）。
+`opencode plugin add "github:Just-Silver/opencode-providers"`（不写 ref：默认分支、不自动更新；写分支 ref 才自动跟随，tag/commit 固定）。
 **不再发布 npm**；本地开发在 `plugins` 里指向工作树**绝对路径目录**（opencode 按「本地目录插件」加载，
 改完自动热重载），见 `CONTRIBUTING.md`「本地开发」。
 
