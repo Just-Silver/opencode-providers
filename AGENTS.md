@@ -56,6 +56,7 @@ npm pack --dry-run                  # 只做打包预检，别用 npm publish --
 
 # 发版
 
+- **版本号必须先问用户**：每次发版前用提问工具列出候选（沿用当前版本 / patch / minor / major / 预发布号），**不得自行决定**；用户确认后再改 `package.json` 的 `version`。
 - 版本单一事实源是 `package.json` 的 `version`；预发布优先（`next`），正式版只能手动发 `latest`。
 - 完整流程与人工首发约束见 `CONTRIBUTING.md`「发版」和 `docs/npm-distribution-and-testing.md`。
 

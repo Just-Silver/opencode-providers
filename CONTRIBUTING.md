@@ -243,6 +243,7 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs push     
 
 ## 发版
 
+- **先确认版本号**：按 `AGENTS.md` 的「发版」规则，用提问工具向用户确认版本号后再改 `package.json`。
 - **版本单一事实源 = `package.json` 的 `version`**：CI/CD 用 `node scripts/changelog.mjs check [--tag vX.Y.Z]` 校验
   `tag == package.json == CHANGELOG 顶部版本小节` 三处一致，不一致**不产生任何发布动作**；
   Release 正文用 `node scripts/changelog.mjs notes --out …` 从 CHANGELOG 该小节截取（不是 `git log` 堆砌）。
