@@ -81,7 +81,7 @@ node scripts/smoke-api.mjs                                                      
 
 改注册表数据只允许纯数据改动，**不得改任何测试代码**；测试不得写死随仓数据，期望值从测试 helper 推导。
 完整规则、锚点约定与已实测场景见
-[npm-distribution-and-testing.md](./docs/npm-distribution-and-testing.md#测试数据铁律)。
+[package-and-testing.md](./docs/package-and-testing.md#测试数据铁律)。
 
 入口打包 / 语法检查（`Done in` 即通过）。server 入口无外部依赖：
 
@@ -108,7 +108,7 @@ opencode api delete /api/credential/<cred_id>     # 验证完清理，别留假�
 判定「插件到底加载没加载」：`opencode plugin list` / `/api/plugin` 读的是后台 service 缓存，
 **不能**作为单次热重载的判据；真值看日志（`opencode api --standalone get /api/plugin --print-logs`）。
 完整判据、`console.*` 不进日志的原因、查 `kv` 缓存与探针缓存清理见
-[npm-distribution-and-testing.md](./docs/npm-distribution-and-testing.md) 与
+[package-and-testing.md](./docs/package-and-testing.md) 与
 [no-config 文档](./docs/opencode-plugin-provider-no-config.md)。
 
 换注册表 URL / 删注册表条目后要**触发一次重载**才生效（改文件、重装、重启）；URL 404 时插件沿用旧缓存，
@@ -250,8 +250,6 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs push     
   `## [x.y.z] - YYYY-MM-DD`，再 `npm version <ver> --no-git-tag-version`（只改 `package.json`）并提交。
 - **tag 用于固定安装 ref**：`git tag vX.Y.Z && git push origin vX.Y.Z`。
   `.github/workflows/release.yml` 只在 tag 上校验版本并建/更新 GitHub Release，**不发布 npm**。
-- npm 发布链路已停用，相关记录（Trusted Publishing、`next`/`latest`、人工首发）保留在
-  `docs/npm-distribution-and-testing.md` §3/§5，仅作历史参考。
 - `.github/workflows/ci.yml` 在 push main / PR 上跑「版本一致性 + `node --test` + 注册表 validate/check」；
   **没有 lint/typecheck/formatter**。
 

@@ -4,7 +4,7 @@
 
 - 日期：2026-10-07
 - 状态：**设计已批准**（`docs/plans/2026-10-07-registry-split.md` 为实现计划）
-- 相关：`docs/opencode-plugin-provider-no-config.md`、`docs/npm-distribution-and-testing.md`、`.opencode/skills/opencode-providers-registry/`
+- 相关：`docs/opencode-plugin-provider-no-config.md`、`docs/package-and-testing.md`、`.opencode/skills/opencode-providers-registry/`
 
 ## 1. 背景与动机
 
