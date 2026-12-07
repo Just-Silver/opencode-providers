@@ -1,0 +1,5 @@
+{
+  "name": "Routin",
+  "package": "@opencode/ai/providers/openai-compatible/responses",
+  "baseURL": "https://api.routin.ai/v1"
+}

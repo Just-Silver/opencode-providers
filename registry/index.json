@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
-  "revision": "sha256:db51178259b79dc3870898b64c090df6db77d77ea7a994b137770adbba42c9ae",
+  "revision": "sha256:ce447279058205a7b6f9a8d07e76ebb1b93a0f5edd3466b9461b875ef566f21b",
   "providers": [
     "command-code",
     "open-design",
-    "r4-coder"
+    "r4-coder",
+    "routin"
   ]
 }

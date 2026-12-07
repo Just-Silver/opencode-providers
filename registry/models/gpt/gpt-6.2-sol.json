@@ -1,0 +1,31 @@
+{
+  "name": "GPT-6.2 Sol",
+  "limit": {
+    "context": 1050000,
+    "output": 128000
+  },
+  "variants": [
+    {
+      "id": "low",
+      "settings": {
+        "reasoningEffort": "low"
+      }
+    },
+    {
+      "id": "high",
+      "settings": {
+        "reasoningEffort": "high"
+      }
+    },
+    {
+      "id": "max",
+      "settings": {
+        "reasoningEffort": "max"
+      }
+    }
+  ],
+  "input": [
+    "text",
+    "image"
+  ]
+}

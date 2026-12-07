@@ -1,0 +1,5 @@
+{
+  "gpt-6.2-sol": {
+    "base": "gpt/gpt-6.2-sol"
+  }
+}
