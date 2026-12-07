@@ -249,10 +249,9 @@ node .opencode/skills/opencode-providers-registry/scripts/registry.mjs push     
   `package.json == CHANGELOG 顶部版本小节`。要发版时先把 `[Unreleased]` 整理成
   `## [x.y.z] - YYYY-MM-DD`，再 `npm version <ver> --no-git-tag-version`（只改 `package.json`）并提交。
 - **tag 用于固定安装 ref**：`git tag vX.Y.Z && git push origin vX.Y.Z`。
-  注意 `.github/workflows/release.yml` 仍会在 `v*` tag 上触发 npm 发布；确定不再走 npm 分发时，
-  应先移除或停用该工作流，再打 tag。
-- npm 发布链路（Trusted Publishing、`next`/`latest`、人工首发约束）保留在
-  `docs/npm-distribution-and-testing.md` §5，仅在确实要发 npm 时参考；它不是安装前提。
+  `.github/workflows/release.yml` 只在 tag 上校验版本并建/更新 GitHub Release，**不发布 npm**。
+- npm 发布链路已停用，相关记录（Trusted Publishing、`next`/`latest`、人工首发）保留在
+  `docs/npm-distribution-and-testing.md` §3/§5，仅作历史参考。
 - `.github/workflows/ci.yml` 在 push main / PR 上跑「版本一致性 + `node --test` + 注册表 validate/check」；
   **没有 lint/typecheck/formatter**。
 

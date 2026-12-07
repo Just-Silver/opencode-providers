@@ -58,7 +58,7 @@ npm pack --dry-run                  # 打包内容预检（Git 安装按同一�
 
 - 安装/升级走 Git 规格：`#main` 跟随分支，tag / commit 固定不自动更新。
 - 版本单一事实源是 `package.json` 的 `version`；tag（`vX.Y.Z`）用于固定安装 ref。
-- npm 发布不是使用前提；发布链路是否保留由用户决定，细节见 `CONTRIBUTING.md`「版本与分发」。
+- 不发布 npm：`.github/workflows/release.yml` 只在 tag 上校验版本并建 GitHub Release。
 
 # 技能
 

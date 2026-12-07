@@ -1,6 +1,10 @@
 # npm 分发与测试（参考 `opencode-goal` 后的结论）
 
-<!-- 职责（本项目工程）：npm 包形态 / 预发布发布策略 / 测试与冒烟实践。不写注册表数据，也不写插件运行原理。 -->
+<!-- 职责（本项目工程）：包形状（Git 安装）/ 测试与冒烟实践；npm 发布链路作为历史记录保留。不写注册表数据，也不写插件运行原理。 -->
+
+> **状态（2026-12-07）：npm 分发已停用。** 现通过 Git 规格安装（`github:Just-Silver/opencode-providers#main`），
+> `.github/workflows/release.yml` 只在 tag 上建 GitHub Release，不再 `npm publish`。
+> §1 的包形状、§4 的测试仍适用；§3、§5 是 npm 发布链路的历史记录，不再执行。
 
 > 参考对象：`E:\Code\Projects\Agent\opencode-goal`（v0.9.0，`@justsilver/opencode-goal-plugin`）。
 > 它的 `docs/opencode/{releasing,config-install,plugin-dev-gotchas,smoke-checklist}.md` 与本仓的这份文档是同一路线，
@@ -8,12 +12,12 @@
 
 ## 0. 一句话
 
-本插件走 **npm 包 + 预发布优先**：`package.json` 是版本单一来源，先把 `0.1.0-beta.x` 发到 npm 的 **`next`** dist-tag 试装，
-确认没问题再发正式版到 `latest`（正式版**必须手动确认**，流水线里拦着）。
-**只走 npm**（不再提供安装脚本）；本地开发在 `plugins` 里指向工作树**绝对路径目录**（opencode 按「本地目录插件」加载，
+本插件走 **Git 规格分发**：`package.json` 仍是版本单一来源，安装/升级用
+`opencode plugin add "github:Just-Silver/opencode-providers#main"`（`#main` 跟随分支，tag/commit 固定）。
+**不再发布 npm**；本地开发在 `plugins` 里指向工作树**绝对路径目录**（opencode 按「本地目录插件」加载，
 改完自动热重载），见 `CONTRIBUTING.md`「本地开发」。
 
-## 1. 包形状（npm / 配置安装）
+## 1. 包形状（Git 安装 / 配置安装）
 
 `package.json` 要点（本仓已按此配置）：
 
@@ -22,8 +26,7 @@
 | `type` | `module` | 宿主按 ESM 加载 |
 | `exports["./server"]` | `./plugin/opencode-providers/index.ts` | 包安装按 `exports` 解析 server 入口；缺它会**整包被 server 跳过**（无告警） |
 | `exports["./rpc"]` | `./plugin/opencode-providers/rpc.ts` | 暴露注册表强制刷新的协议，不加载服务端实现 |
-| `files` | `plugin/**/*.ts`（排除测试）+ `CHANGELOG.md` | 白名单：`exports` 指向的文件必须在里面，否则打包后被剔掉 |
-| `publishConfig.tag` | `next` | 让「忘记加 `--tag` 的 `npm publish`」也不会落到 `latest` |
+| `files` | `plugin/**/*.ts`（排除测试）+ `CHANGELOG.md` | 白名单：`exports` 指向的文件必须在里面，否则打包后被剔掉；Git 安装按同一份清单取文件 |
 | `main` | 同 server 入口 | 目录型/兜底解析用 |
 
 两条入口解析路径**不同**（两边都要照顾，opencode-goal 实测）：
@@ -31,7 +34,7 @@
 | 安装方式 | server 入口解析 |
 |---|---|
 | 目录（发现式 / `plugins: [{package: "<dir>"}]`） | `Host.resolve({directory})` → `<dir>/server.ts`，兜底 `<dir>/index.ts`（`main`/`exports` **不参与**） |
-| 包（npm / git） | 包内 `exports["./server"]`（`main`/根 `server.ts` **不参与**） |
+| 包（git） | 包内 `exports["./server"]`（`main`/根 `server.ts` **不参与**） |
 
 ## 2. 历史：TUI 入口的双 Solid 问题
 
@@ -54,7 +57,7 @@
 **推论（也是本仓的做法）**：只要 TUI 入口**不写 JSX**，就不注入 `jsx-runtime`，npm / 配置安装照常工作。
 旧版的 `/connect-providers` 因此用无 JSX 的 `tui.ts`。现已统一复用内置 `/connect`，本包不再提供 TUI 入口。
 
-## 3. 发布（预发布优先）
+## 3. 发布（历史：npm 预发布优先，已停用）
 
 `.github/workflows/release.yml`：
 
@@ -149,14 +152,14 @@
 - `@opencode/plugin`（server 入口）**不会被注入**，`@opencode/plugin/tui`（TUI 入口）**会**；
   所以 server 入口不能 import 任何 `@opencode/*`。
 
-### npm 渠道本身的验证（上游限制）
+### npm 渠道本身的验证（历史：上游限制）
 
 `opencode plugin add <spec>` 可用（opencode-goal 已验证从 registry 解析并安装）；
 但 `plugin check` / `plugin update` 的端到端验证在**共享 host server** 的机器上做不了
 （CLI 复用已在跑的 server，读真实全局配置，临时 `OPENCODE_CONFIG_HOME` / 隔离 HOME 都不生效）——
 要在**独立 HOME + 没有在跑的 server** 的干净环境里补测。这条与本插件无关（是宿主行为）。
 
-## 5. 首版发布：必须人工一次（本仓实测）
+## 5. 首版发布（历史：npm 人工首发，已停用）
 
 **结论：npm 的 trusted publisher 关系挂在「已存在的包」上，所以第一个版本只能人工发一次。**
 
