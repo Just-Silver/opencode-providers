@@ -7,9 +7,22 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
+### Added
+
+- 服务端斜杠命令 `/refresh-providers`：强制刷新供应商注册表（跳过缓存有效期，立即重新注册供应商与模型）。失败时把原因抛给宿主显示，成功静默。
+
 ### Changed
 
-- 文档治理：`AGENTS.md` 收敛为 agent 行为约束、工作流程与验证入口，技术设计、运行原理与踩坑迁入职责文档；新增 `docs/README.md` 作为唯一文档索引，`AGENTS.md` 不再维护文档地图。测试数据铁律与 location 隔离口径分别落盘到 `docs/npm-distribution-and-testing.md` 与 `docs/opencode-plugin-provider-no-config.md`。
+- 注册表缓存 TTL 由 6 小时降到 **30 分钟**，后台检查间隔由 30 分钟降到 **5 分钟**；push 后最坏可见延迟从约 6.5 小时降到约 35 分钟（GitHub raw 自身 `Cache-Control: max-age=300`，再快没有意义）。
+- 分发改为 **Git 规格**：`opencode plugin add "github:Just-Silver/opencode-providers"`，不再发布 npm。不写 ref 时安装默认分支且**不自动更新**（手动 `opencode plugin update`）；写分支 ref（如 `#main`）才会自动跟随。
+- `.github/workflows/release.yml` 停发 npm，只保留 tag 上的版本一致性校验、打包预检与 GitHub Release 创建。
+- 文档治理：`AGENTS.md` 收敛为 agent 行为约束、工作流程与验证入口，技术设计、运行原理与踩坑迁入职责文档；新增 `docs/README.md` 作为唯一文档索引，`AGENTS.md` 不再维护文档地图。测试数据铁律与 location 隔离口径分别落盘到 `docs/package-and-testing.md` 与 `docs/opencode-plugin-provider-no-config.md`。
+
+### Removed
+
+- 根 `package.json` 的 `publishConfig`（不再发布 npm）。
 
 ## [0.3.5] - 2026-12-01
 
