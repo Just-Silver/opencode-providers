@@ -37,13 +37,13 @@ const INTEGRATION_SOURCE = PLUGIN_ID
 
 /**
  * Background revalidation cadence. `loadRegistry` (no `force`) still gates the
- * network on the 6h TTL; this only decides how often we *check*, so a stale
+ * network on the 30min TTL; this only decides how often we *check*, so a stale
  * cache is refreshed within one interval of expiring instead of only on the next
  * plugin load (opencode start / plugin install / config reload / service restart).
  * Overridable via `options.refreshIntervalMs` (tests / forks); a non-positive
  * value disables the timer.
  */
-const DEFAULT_REFRESH_INTERVAL_MS = 30 * 60 * 1000
+const DEFAULT_REFRESH_INTERVAL_MS = 5 * 60 * 1000
 
 interface IntegrationRefLike {
   id: string
@@ -57,6 +57,10 @@ interface IntegrationEditorLike {
 
 interface ProviderEditorLike {
   add(input: { info: Record<string, unknown>; models: readonly Record<string, unknown>[] }): void
+}
+
+interface CommandEditorLike {
+  add(definition: { name: string; description?: string; execute(): Promise<void> }): void
 }
 
 /** Only the members this plugin uses; see the file comment for why it is structural. */
@@ -80,6 +84,10 @@ interface SetupContextLike {
       definition: unknown,
       handlers: Record<string, (input: unknown, context: unknown) => Promise<unknown>>,
     ): Promise<unknown>
+  }
+  /** Absent on hosts without the command domain; the refresh command then degrades to unavailable. */
+  readonly command?: {
+    transform(callback: (editor: CommandEditorLike) => void): Promise<unknown>
   }
 }
 
@@ -135,6 +143,25 @@ export default {
       // Refresh being unavailable must never block provider registration.
       console.warn(
         `[${PLUGIN_ID}] rpc refresh unavailable: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    }
+
+    // Slash-command entry for the same refresh. The host schema has no locale field, so the
+    // description is a fixed string; failures surface as a thrown error (success stays silent).
+    try {
+      await ctx.command?.transform((editor) => {
+        editor.add({
+          name: "refresh-providers",
+          description: "强制刷新供应商注册表：跳过缓存有效期，立即重新注册供应商与模型",
+          execute: async () => {
+            const result = await refresh()
+            if (!result.ok) throw new Error(`刷新供应商注册表失败：${result.errors.join("；")}`)
+          },
+        })
+      })
+    } catch (error) {
+      console.warn(
+        `[${PLUGIN_ID}] command refresh-providers unavailable: ${error instanceof Error ? error.message : String(error)}`,
       )
     }
 

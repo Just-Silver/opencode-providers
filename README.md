@@ -44,7 +44,10 @@ opencode plugin remove @justsilver/opencode-providers
 
 ### 刷新注册表
 
-插件会在后台检查注册表更新，上游不可用时保留已有注册。需要立即刷新时，对**正在使用的 OpenCode 服务**调用刷新 RPC，例如：
+插件会在后台检查注册表更新（缓存 30 分钟，每 5 分钟检查一次），上游不可用时保留已有注册。需要立即刷新时，用任一方式：
+
+- TUI 里执行斜杠命令 `/refresh-providers`（命令描述：强制刷新供应商注册表）；
+- 对**正在使用的 OpenCode 服务**调用刷新 RPC：
 
 ```bash
 opencode api post /api/rpc/opencode-providers/refresh -H "x-opencode-directory: /path/to/project" -d '{"input":{}}'

@@ -8,7 +8,7 @@ description: Use when adding or changing providers or models in this repository'
 注册表是**按供应商拆分的小文件**：`registry/index.json`（manifest：`schemaVersion` / `revision` / `providers`）
 + `registry/providers/<id>/provider.json`（供应商参数）+ `registry/providers/<id>/models.json`（该家模型）
 + 顶层共享模型 `registry/models/<lab>/<model>.json`。`index.json` 与 `revision` 由 CLI 自动维护，**人手不碰**。
-插件运行期从 GitHub raw 拉 manifest，按 `revision` 决定要不要重拉各分文件、聚合成一份（6h TTL + `ETag` + 失败沿用旧缓存）。
+插件运行期从 GitHub raw 拉 manifest，按 `revision` 决定要不要重拉各分文件、聚合成一份（30min TTL + `ETag` + 失败沿用旧缓存）。
 **改数据不需要发插件版本**，但要让运行中的实例跟上：`node … commit --push` 推到 `origin main` → 触发一次插件重载
 （按 [README 的刷新步骤](../../../README.md#刷新注册表) 对对应服务和目录调用 RPC），否则等待后台检查。
 

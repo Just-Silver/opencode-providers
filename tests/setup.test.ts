@@ -109,6 +109,7 @@ interface FakeContext {
   readonly storage: Map<string, unknown>
   readonly reloads: { integration: number; provider: number }
   readonly registered: { handlers?: Record<string, (input: unknown, context: unknown) => Promise<unknown>> }
+  readonly commands: Array<{ name: string; description?: string; execute: (input: unknown) => Promise<void> }>
   readonly ctx: any
 }
 
@@ -119,6 +120,7 @@ function fakeContext(options: Record<string, unknown> = {}): FakeContext {
   const storage = new Map<string, unknown>()
   const reloads = { integration: 0, provider: 0 }
   const registered: FakeContext["registered"] = {}
+  const commands: FakeContext["commands"] = []
 
   let integrationTransform: ((editor: any) => void) | undefined
   let providerTransform: ((editor: any) => void) | undefined
@@ -175,9 +177,14 @@ function fakeContext(options: Record<string, unknown> = {}): FakeContext {
         return { dispose: () => {} }
       },
     },
+    command: {
+      transform: async (callback: (editor: any) => void) => {
+        callback({ add: (definition: FakeContext["commands"][number]) => void commands.push(definition) })
+      },
+    },
   }
 
-  return { integrations, methods, providers, storage, reloads, registered, ctx }
+  return { integrations, methods, providers, storage, reloads, registered, commands, ctx }
 }
 
 test("server 入口用随仓注册表注册 integration（带 metadata.source / keyLabel / key 方法）", async () => {
@@ -343,6 +350,47 @@ test("rpc refresh：上游不可达（有缓存 → stale）→ ok:false、不�
   assert.equal(state.providers.length, PROVIDER_IDS.length, "旧注册结果不应被清空")
 })
 
+// ── 刷新命令（服务端 slash 命令，无 TUI 入口）──────────────────────────────
+// 命令描述是注册时的死字符串（宿主 schema 没有 locale），本项目按中文写。
+
+test("setup 注册刷新命令：中文描述，执行时绕过 TTL 并重新注册", async () => {
+  const state = fakeContext()
+  const { fetch, calls } = treeFetch(REGISTRY_TREE)
+  await withFetch(fetch, async () => {
+    await plugin.setup(state.ctx)
+    assert.equal(state.commands.length, 1)
+    const command = state.commands[0]!
+    assert.equal(command.name, "refresh-providers")
+    assert.match(command.description ?? "", /[\u4e00-\u9fff]/, "描述应为中文")
+    const before = calls.length
+    await command.execute({})
+    assert.ok(calls.length > before, "执行命令应绕过 TTL 重新核对")
+  })
+  assert.equal(state.reloads.integration, 1)
+  assert.equal(state.reloads.provider, 1)
+})
+
+test("刷新命令失败时抛错，且不动已注册内容", async () => {
+  const state = fakeContext()
+  await withFetch(treeFetch(REGISTRY_TREE).fetch, () => plugin.setup(state.ctx))
+  const command = state.commands[0]!
+  const offline = (async () => new Response("nope", { status: 404, statusText: "Not Found" })) as typeof fetch
+
+  await assert.rejects(withFetch(offline, () => command.execute({})), /刷新/)
+
+  assert.equal(state.reloads.integration, 0)
+  assert.equal(state.reloads.provider, 0)
+  assert.equal(state.providers.length, PROVIDER_IDS.length, "旧注册结果不应被清空")
+})
+
+test("宿主没有 ctx.command 时 setup 仍照常注册（命令不可用不应拖垮注册）", async () => {
+  const state = fakeContext()
+  delete state.ctx.command
+  await withFetch(treeFetch(REGISTRY_TREE).fetch, () => plugin.setup(state.ctx))
+  assert.deepEqual([...state.integrations.keys()].sort(), PROVIDER_IDS)
+  assert.equal(state.providers.length, PROVIDER_IDS.length)
+})
+
 // ── 后台定时刷新（服务端 tick）──────────────────────────────────────────────
 // setup() 之后起一个定时器，每 refreshIntervalMs 做一次非 force 的 TTL 检查；
 // 只有「TTL 过期 + revision 变化」才 reload。测试注入很小的间隔来驱动 tick。
@@ -425,4 +473,23 @@ test("后台 tick：setup 返回 cleanup，调用后定时器被清掉（不泄�
     assert.equal(calls.length, callsAfterCleanup, "cleanup 后不应再有 tick 请求")
     assert.equal(state.reloads.provider, 0)
   })
+})
+
+test("默认 tick 每 5 分钟检查一次：TTL 过期后无需重启即可重拉", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] })
+  const state = fakeContext()
+  const { fetch, calls } = treeFetch({ ...REGISTRY_TREE })
+  let cleanup: (() => void) | void
+  try {
+    await withFetch(fetch, async () => {
+      cleanup = await plugin.setup(state.ctx)
+      ageRegistryCache(state)
+      const before = calls.length
+      t.mock.timers.tick(5 * 60_000)
+      await waitFor(() => calls.length > before, 1_000)
+    })
+  } finally {
+    if (typeof cleanup === "function") cleanup()
+    t.mock.timers.reset()
+  }
 })

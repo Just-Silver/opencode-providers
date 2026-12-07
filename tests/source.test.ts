@@ -79,6 +79,20 @@ test("① 新鲜缓存不打网络", async () => {
   assert.equal(calls.length, 0)
 })
 
+test("默认 TTL 为 30 分钟：29 分钟内不核对，超过 30 分钟才核对", async () => {
+  const fresh = memoryStore({ etag: '"v1"', revision: REV1, fetchedAt: NOW - 29 * 60_000, body: BODY1 })
+  const freshFetch = registryFetch({})
+  const freshResult = await loadRegistry({ store: fresh.store, fetch: freshFetch.fetch, url: MANIFEST_URL, now: () => NOW })
+  assert.equal(freshResult.ok, true)
+  assert.equal(freshFetch.calls.length, 0, "29 分钟内的缓存应直接命中")
+
+  const stale = memoryStore({ etag: '"v1"', revision: REV1, fetchedAt: NOW - 31 * 60_000, body: BODY1 })
+  const staleFetch = registryFetch(filesFor(REV1, { acme: { provider: acmeProvider, models: acmeModels } }))
+  const staleResult = await loadRegistry({ store: stale.store, fetch: staleFetch.fetch, url: MANIFEST_URL, now: () => NOW })
+  assert.equal(staleResult.ok, true)
+  assert.ok(staleFetch.calls.length > 0, "超过 30 分钟应重新核对")
+})
+
 test("② force 绕过 TTL；revision 未变则短路为 cache（仅 1 次请求）", async () => {
   const cache = memoryStore({ revision: REV1, fetchedAt: NOW - 1000, body: BODY1 })
   const { fetch, calls } = registryFetch(filesFor(REV1, { acme: { provider: acmeProvider, models: acmeModels } }))

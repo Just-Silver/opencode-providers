@@ -96,7 +96,7 @@ Effect 版写法见 <https://opencode.ai/v2/docs/build/plugins/effect/>（`Plugi
 
 - **配置为 0**：provider/integration/models 全部由插件在 server 启动时注册；`opencode.json` 无需任何字段。
 - **凭据持久**：`/connect` 填的 key 存服务端 SQLite（`opencode debug paths db`），重启后仍在。
-- **可后台自刷新**：服务端入口每 30 分钟做一次非 force 的 TTL 检查（见下文「本插件的注册表缓存」），内容变了才 `ctx.provider.reload()`（transform 可重放）。
+- **可后台自刷新**：服务端入口每 5 分钟做一次非 force 的 TTL 检查（见下文「本插件的注册表缓存」），内容变了才 `ctx.provider.reload()`（transform 可重放）。
 - **不膨胀**：模型清单只在内存 registry，不写配置文件。
 - **卸载干净**：删插件目录即回到出厂状态（凭据仍在 DB，可用 `/connect` 管理）。
 
@@ -242,8 +242,8 @@ OpenCode 内部已有两种现成做法，可直接照抄：
 
 | | opencode 内核（models.dev / 本地发现） | 本插件（注册表） |
 |---|---|---|
-| 触发 | **常驻定时轮询**（`Schedule.spaced(ttl)`），没人用也会醒 | **插件激活时判一次 + 每 30 分钟 tick 一次**（非 force，TTL 决定是否联网） |
-| "TTL" 语义 | 轮询周期 **且** 缓存陈旧阈值（`updatedAt`/`checked`） | **检查时刻**的陈旧阈值（检查每 30 分钟，TTL 仍 6h） |
+| 触发 | **常驻定时轮询**（`Schedule.spaced(ttl)`），没人用也会醒 | **插件激活时判一次 + 每 5 分钟 tick 一次**（非 force，TTL 决定是否联网） |
+| "TTL" 语义 | 轮询周期 **且** 缓存陈旧阈值（`updatedAt`/`checked`） | **检查时刻**的陈旧阈值（检查每 5 分钟，TTL 30 分钟） |
 | 启动是否阻塞网络 | 不：文件 → KV ⇒ **打包快照** → 网络；有快照就永不请求 | 会：无缓存且拉不到 ⇒ setup `return`（0 条注册） |
 | 内容判重 | 响应体 **sha256 digest**（相同则连缓存都不写） | HTTP **`ETag`**（304 时用旧 body 并把 `fetchedAt` 顺延） |
 | 缓存位置 | 全局 KV（`kv` 表） | 同一个全局 KV（`plugin:<id>:registry-cache:<url>`） |
@@ -266,19 +266,19 @@ OpenCode 内部已有两种现成做法，可直接照抄：
 - 值 = `{ etag?, revision?, fetchedAt, body }`（`registry/source.ts`），`body` 是**聚合后**的
   `{schemaVersion, models, providers}` JSON 文本（不是某个子文件）
 
-**TTL = 6 小时**（`registry/source.ts` 的 `DEFAULT_TTL_MS = 6 * 60 * 60 * 1000`；HTTP 超时 10s）。
+**TTL = 30 分钟**（`registry/source.ts` 的 `DEFAULT_TTL_MS = 30 * 60 * 1000`；HTTP 超时 10s）。
 
-> **关键：有后台定时器（每 30 分钟 tick 一次）。** `setup()` 时判定一次 TTL，之后每 30 分钟再做一次**非 force** 检查；
-> TTL 仍决定是否真正联网（6h 内 tick 只读缓存、零网络），**只有内容真变了（`source === "network"`）才**
+> **关键：有后台定时器（每 5 分钟 tick 一次）。** `setup()` 时判定一次 TTL，之后每 5 分钟再做一次**非 force** 检查；
+> TTL 决定是否真正联网（30 分钟内 tick 只读缓存、零网络），**只有内容真变了（`source === "network"`）才**
 > `integration.reload()` + `provider.reload()`（未变不碰 `/models`）；上游不可达时保留现有注册、下个 tick 重试。
 > 定时器 `unref()`，且 `setup()` 返回的 cleanup 会在**热重载 / location 关闭**时 `clearInterval`（**不泄漏**）；
-> 间隔可用 `options.refreshIntervalMs` 覆盖（≤0 禁用）。**到期后最多 30 分钟就会自动检查**。
+> 间隔可用 `options.refreshIntervalMs` 覆盖（≤0 禁用）。**到期后最多 5 分钟就会自动检查**。
 > 除此之外，"重拉"仍会发生在**插件被(重新)加载**的时刻：opencode 启动、插件安装/换版本、配置变化（文件监视热重载）、显式重启服务。
 >
-> **每次启动 ≠ 每次重拉**：缓存行在全局 `kv` 表里**跨进程/跨启动持久**，所以 6h 内无论启动多少次都**零网络**。
-> 实测（`loadRegistry` + 真实缓存行 + 计数 fetch）：默认 TTL 下 `source = "cache"`、**fetch 调用 0 次**；
-> 把 TTL 压到 1ms 才 `source = "network"`、调用 1 次；过期后服务端回 304 则仍是 `cache`（调用 1 次但**不下 body**，
-> 并把 `fetchedAt` 顺延再管 6h）。
+> **每次启动 ≠ 每次重拉**：缓存行在全局 `kv` 表里**跨进程/跨启动持久**，所以 30 分钟内无论启动多少次都**零网络**。
+> 实测（2026-10 进行，当时 TTL 为 6h；机制未变）：`loadRegistry` + 真实缓存行 + 计数 fetch，默认 TTL 下 `source = "cache"`、
+> **fetch 调用 0 次**；把 TTL 压到 1ms 才 `source = "network"`、调用 1 次；过期后服务端回 304 则仍是 `cache`（调用 1 次但**不下 body**，
+> 并把 `fetchedAt` 顺延再管一个 TTL）。
 
 **谁来拉**：只有 **server 入口**（`index.ts`）读注册表。TUI 与 Desktop 内置 `/connect` 都只读服务端**已注册**的 integration，
 不会直接访问注册表。
@@ -296,7 +296,7 @@ OpenCode 内部已有两种现成做法，可直接照抄：
 | 条件 | 结果 |
 |---|---|
 | ① 没有缓存（首次安装 / 换 URL / 手工删了那行） | 走网络 |
-| ② 缓存 `fetchedAt` 距今 ≥ 6h，或 `force: true`（强制刷新） | 走网络 |
+| ② 缓存 `fetchedAt` 距今 ≥ 30 分钟，或 `force: true`（强制刷新） | 走网络 |
 | ③ 缓存 body 解析失败（JSON 坏 / `schemaVersion` 不匹配或字段不合法） | 走网络（别用坏数据） |
 | ④ 缓存新鲜 | **零网络**，直接用（`source: "cache"`） |
 
@@ -309,13 +309,14 @@ OpenCode 内部已有两种现成做法，可直接照抄：
     **逐家校验**后聚合：某家拉取/JSON/字段非法（或 `base` 指向不存在的共享模型）→ **只跳过该家**并计入 `warnings`，
     其余照常；成功则写新 `etag`+`revision`+`fetchedAt`+`body`（`source: "network"`）。
   - 但缓存 body 已损坏时，哪怕 `revision` 一致也要重建（不能拿坏数据当缓存）。
-- `304` → 用缓存 body 并**顺延 `fetchedAt` 再管 6h**；若缓存 body 已损坏，则再发一次**无条件 GET** 取回 manifest 后重建。
+- `304` → 用缓存 body 并**顺延 `fetchedAt` 再管 30 分钟**；若缓存 body 已损坏，则再发一次**无条件 GET** 取回 manifest 后重建。
 - 非 2xx / 超时 / 网络错误 → **沿用旧缓存**（`source: "stale-cache"`，并 warn 一句）；**一条缓存都没有**时 setup
   只 `console.error` 后 `return` → 插件 `active` 但注册 **0 条**（见上文）。
 
-**想立刻重拉**：使用 [README 中的强制刷新 RPC](../README.md#刷新注册表)。RPC 绕过 TTL，
+**想立刻重拉**：TUI 里执行 `/refresh-providers`（服务端命令，中文描述；失败会把原因抛给宿主显示），
+或用 [README 中的强制刷新 RPC](../README.md#刷新注册表)。两者都绕过 TTL，
 成功后重载目标目录的 provider 和 integration；上游不可达时保留原注册并返回错误。
-（一般用不着——TTL 到点后**最多 30 分钟**后台会自动刷新；想让节奏更快/更慢或关掉，用 `options.refreshIntervalMs`。）
+（一般用不着——TTL 到点后**最多 5 分钟**后台会自动刷新；想让检查节奏更快/更慢或关掉，用 `options.refreshIntervalMs`。）
 
 ### 刷新与删除按 location 隔离（实测）
 
@@ -532,7 +533,7 @@ opencode api delete /api/credential/<cred_id>   # 用完清理
 2. 优先用**配置 options**（不改源码）：把已安装副本的配置写成
    `"plugins": [{ "package": "@justsilver/opencode-providers", "options": { "registryUrl": "http://127.0.0.1:<port>/index.json" } }]`；
    或者只改已安装副本 `registry/source.ts` 的 `DEFAULT_REGISTRY_URL` → `http://127.0.0.1:<port>/index.json`
-   （缓存键含 URL，新地址不需要等 6h TTL）；
+   （缓存键含 URL，新地址不需要等 30 分钟 TTL）；
 3. 等文件监视热重载，然后断言：
    - `/api/integration` 里出现 `probe-check`，且 `metadata.source`、`keyLabel`、`methods` 的 key 标签**都是注册表里的值**；
    - 无凭据时该 provider 在 `/api/model` 里 **0 条**（`activation: auto` 生效）；
